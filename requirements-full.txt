@@ -1,0 +1,5 @@
+-r requirements.txt
+opencv-python-headless>=4.8.0
+insightface>=0.7.3
+onnxruntime>=1.16.0
+playwright>=1.40.0

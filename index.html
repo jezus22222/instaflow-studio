@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InstaFlow Studio — AI Instagram UGC & 24/7 Stream Clipper</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎬</text></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              purple: '#8B5CF6',
+              pink: '#EC4899',
+              dark: '#0F172A',
+              card: '#1E293B',
+              border: '#334155'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    video:fullscreen, video:-webkit-full-screen, img:fullscreen, img:-webkit-full-screen,
+    #phone-container:fullscreen, #phone-container:-webkit-full-screen {
+      object-fit: contain !important;
+      background-color: #000 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      border: none !important;
+      border-radius: 0 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      margin: 0 auto !important;
+      padding: 0 !important;
+    }
+    #phone-container:fullscreen #preview-player, #phone-container:fullscreen #preview-image,
+    #phone-container:-webkit-full-screen #preview-player, #phone-container:-webkit-full-screen #preview-image {
+      height: 100vh !important;
+      max-height: 100vh !important;
+      width: auto !important;
+      max-width: calc(100vh * 9 / 16) !important;
+      aspect-ratio: 9 / 16 !important;
+      object-fit: contain !important;
+      border-radius: 0 !important;
+    }
+    .fullscreen-exit-btn { display: none; }
+    #phone-container:fullscreen .fullscreen-exit-btn,
+    #phone-container:-webkit-full-screen .fullscreen-exit-btn { display: flex !important; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-purple-500 selection:text-white">
+
+  <!-- Top Navigation -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="min-h-16 py-2 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 via-pink-500 to-emerald-400 flex items-center justify-center text-white shadow-lg shadow-purple-500/20">
+            <i class="fa-solid fa-clapperboard text-lg"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-bold text-lg leading-tight bg-gradient-to-r from-purple-400 via-pink-400 to-emerald-400 bg-clip-text text-transparent">InstaFlow Studio</h1>
+              <span id="runtime-profile-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Loading</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Self-Hosted Multi-Account IG UGC &amp; 24/7 Stream Auto-Clipper</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="account-tabs-bar" class="flex flex-wrap items-center gap-1.5 bg-slate-950 p-1 rounded-2xl border border-slate-800"></div>
+          <button onclick="openAccountModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-purple-600/20 transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>Connect IG</span>
+          </button>
+          <button onclick="openSettingsModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition" title="API Keys & Runtime Settings">
+            <i class="fa-solid fa-gear"></i>
+            <span class="hidden sm:inline">Settings</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+    <!-- Toast Banner -->
+    <div id="global-toast" class="hidden rounded-2xl px-4 py-3 text-xs font-semibold border flex items-center justify-between shadow-lg"></div>
+
+    <!-- Empty Onboarding State (shown when 0 accounts configured) -->
+    <section id="empty-onboarding" class="hidden bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-6">
+      <div class="max-w-2xl space-y-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Ready in 60 Seconds</span>
+        <h2 class="text-2xl sm:text-3xl font-black text-white">Plug In Your First Instagram Account</h2>
+        <p class="text-sm text-slate-400 leading-relaxed">
+          Connect any Instagram Professional (Creator or Business) account using either a <strong>Direct Meta Graph API Token</strong> or <strong>Composio</strong>. Enable <strong>UGC Posting</strong>, <strong>24/7 Stream &amp; Video Clipping</strong>, or both per account.
+        </p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <button onclick="openAccountModal(null, 'graph_api')" class="text-left p-5 rounded-2xl bg-slate-950 border border-slate-800 hover:border-purple-500/60 transition space-y-2 group">
+          <div class="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center text-lg group-hover:scale-105 transition">
+            <i class="fa-brands fa-meta"></i>
+          </div>
+          <h3 class="font-bold text-sm text-white">Direct Meta Graph API</h3>
+          <p class="text-xs text-slate-400">Zero third-party middleman. Paste your Instagram Graph API access token &amp; start posting directly.</p>
+        </button>
+        <button onclick="openAccountModal(null, 'composio')" class="text-left p-5 rounded-2xl bg-slate-950 border border-slate-800 hover:border-pink-500/60 transition space-y-2 group">
+          <div class="w-10 h-10 rounded-xl bg-pink-500/15 text-pink-400 flex items-center justify-center text-lg group-hover:scale-105 transition">
+            <i class="fa-solid fa-plug"></i>
+          </div>
+          <h3 class="font-bold text-sm text-white">Composio 1-Click Connect</h3>
+          <p class="text-xs text-slate-400">Already use Composio OAuth? Discover and import connected Instagram accounts automatically.</p>
+        </button>
+        <button onclick="openSettingsModal()" class="text-left p-5 rounded-2xl bg-slate-950 border border-slate-800 hover:border-emerald-500/60 transition space-y-2 group">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-lg group-hover:scale-105 transition">
+            <i class="fa-solid fa-key"></i>
+          </div>
+          <h3 class="font-bold text-sm text-white">Configure AI &amp; Secrets</h3>
+          <p class="text-xs text-slate-400">Add your Gemini API key for AI highlight curation, hooks, captions, and photorealistic UGC generation.</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Account Workspace -->
+    <div id="workspace-root" class="hidden space-y-8">
+
+      <!-- Active Account Header Card -->
+      <section class="bg-gradient-to-r from-slate-900 via-slate-900/95 to-slate-800/40 border border-slate-800 rounded-2xl p-6 shadow-xl">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div class="flex items-center space-x-5">
+            <div class="relative">
+              <img id="profile-pic" src="" class="w-20 h-20 rounded-full ring-4 ring-purple-500/30 object-cover shadow-lg bg-slate-800" alt="Account Avatar" />
+              <span id="account-provider-badge" class="absolute -bottom-1 -right-1 bg-purple-600 text-white text-[9px] uppercase font-bold px-2 py-0.5 rounded-full border border-slate-900 shadow">GRAPH API</span>
+            </div>
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="profile-name" class="text-2xl font-bold text-white">--</h2>
+                <span id="profile-username" class="text-xs font-semibold text-purple-300 bg-purple-950/60 px-2.5 py-1 rounded-lg border border-purple-800/40">@--</span>
+                <button onclick="openAccountModal(currentAccountId)" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700 transition flex items-center gap-1">
+                  <i class="fa-solid fa-pen"></i><span>Edit</span>
+                </button>
+                <button onclick="testCurrentAccount()" class="text-[11px] bg-emerald-950/70 hover:bg-emerald-900 text-emerald-300 px-2.5 py-1 rounded-lg border border-emerald-500/40 transition flex items-center gap-1">
+                  <i class="fa-solid fa-bolt"></i><span>Sync IG</span>
+                </button>
+              </div>
+              <p id="profile-bio" class="text-sm text-slate-300 max-w-xl"></p>
+              <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                <span id="profile-niche" class="text-xs text-slate-400 font-medium"></span>
+                <span id="profile-modes-badges" class="flex items-center gap-1.5"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-6 border-t md:border-t-0 md:border-l border-slate-800 pt-4 md:pt-0 md:pl-8 text-center">
+            <div class="px-2">
+              <span id="stat-posts" class="block text-2xl font-black text-white">0</span>
+              <span class="text-xs text-slate-400 uppercase tracking-wider font-semibold">Posts</span>
+            </div>
+            <div onclick="switchInsightsTab('followers')" class="px-2 border-x border-slate-800 cursor-pointer hover:bg-slate-800/50 rounded-lg transition">
+              <span id="stat-followers" class="block text-2xl font-black text-purple-400">0</span>
+              <span class="text-xs text-slate-400 uppercase tracking-wider font-semibold">Followers</span>
+            </div>
+            <div class="px-2">
+              <span id="stat-following" class="block text-2xl font-black text-slate-300">0</span>
+              <span class="text-xs text-slate-400 uppercase tracking-wider font-semibold">Following</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode Switcher Bar -->
+        <div class="mt-5 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button id="mode-tab-ugc" onclick="setStudioMode('ugc')" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition bg-pink-600 text-white shadow-md shadow-pink-600/20">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>UGC Posting Studio</span>
+            </button>
+            <button id="mode-tab-clipping" onclick="setStudioMode('clipping')" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition bg-slate-800 text-slate-300 hover:text-white">
+              <i class="fa-solid fa-scissors"></i>
+              <span>24/7 Stream &amp; Video Clipper</span>
+            </button>
+          </div>
+          <span class="text-[11px] text-slate-400">Switch modes anytime — both publish cleanly to the active Instagram account.</span>
+        </div>
+      </section>
+
+      <!-- Main 2-Column Studio Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+        <!-- Left Column (7 cols) -->
+        <div class="lg:col-span-7 space-y-6">
+
+          <!-- ================= UGC STUDIO PANEL ================= -->
+          <div id="ugc-panel" class="space-y-6">
+
+            <!-- Card 1: Quick Upload & 9:16 Reel Compiler -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-base">Quick Upload &amp; 9:16 Reel Compiler</h3>
+                    <p class="text-xs text-slate-400">Drop any photo or video — auto-format for Instagram Feed or Reels with royalty-free audio</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Output Format</label>
+                  <select id="upload-mode-select" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 font-semibold">
+                    <option value="photo_reel" selected>Photo Reel (9:16 + Music)</option>
+                    <option value="motion_reel">Motion Reel (Ken Burns + Music)</option>
+                    <option value="normal_post">Static Feed Photo (JPG)</option>
+                    <option value="video_as_is">Video Reel (Keep Audio)</option>
+                    <option value="video_with_music">Video Reel (Replace Music)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Background Track</label>
+                  <select id="ugc-audio-select" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 font-semibold">
+                    <option value="">Auto-Rotate Mixkit Tracks</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Photo Reel Duration</label>
+                  <select id="ugc-duration-select" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 font-semibold">
+                    <option value="5">5 seconds</option>
+                    <option value="6" selected>6 seconds</option>
+                    <option value="8">8 seconds</option>
+                    <option value="12">12 seconds</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <input type="file" id="ugc-upload-input" accept="image/*,video/*" class="flex-1 text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-800 file:text-sky-300 hover:file:bg-slate-700 bg-slate-950 border border-slate-800 rounded-xl p-1.5" />
+                <button onclick="uploadAndCompileUGC()" id="btn-ugc-upload" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition shrink-0">
+                  <i class="fa-solid fa-film"></i>
+                  <span>Compile &amp; Preview</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Card 2: AI UGC Studio (Gemini + Optional Reference/Target/InsightFace) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+              <div class="flex items-center justify-between border-b border-slate-800/80 pb-4 flex-wrap gap-2">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-pink-500/15 text-pink-400 flex items-center justify-center">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-base">AI UGC Scene &amp; Persona Generator</h3>
+                    <p class="text-xs text-slate-400">Generate original 9:16 UGC photos/Reels via Gemini AI — optionally upload a character face &amp; target pose</p>
+                  </div>
+                </div>
+                <button onclick="brainstormWithGemini()" id="btn-brainstorm" class="text-xs bg-pink-500/15 hover:bg-pink-500/25 text-pink-300 border border-pink-500/30 px-3.5 py-1.5 rounded-xl font-semibold flex items-center gap-1.5 transition">
+                  <i class="fa-solid fa-lightbulb"></i><span>Suggest Topic</span>
+                </button>
+              </div>
+
+              <!-- Per-Account Reference Face Row -->
+              <div class="flex items-center justify-between gap-4 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-12 h-12 rounded-xl overflow-hidden border border-pink-500/40 bg-slate-900 shrink-0 flex items-center justify-center">
+                    <img id="ref-preview-img" src="" class="hidden w-full h-full object-cover" alt="Character Reference" />
+                    <i id="ref-placeholder-icon" class="fa-solid fa-user text-slate-600 text-lg"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-white truncate" id="ref-filename">No character reference uploaded (optional)</div>
+                    <p class="text-[11px] text-slate-400">Upload a portrait face to preserve identity across generated scenes.</p>
+                  </div>
+                </div>
+                <label class="cursor-pointer text-xs bg-pink-600 hover:bg-pink-500 text-white font-semibold px-3.5 py-2 rounded-xl transition shrink-0 flex items-center gap-1.5">
+                  <i class="fa-solid fa-upload"></i><span>Upload Face</span>
+                  <input type="file" id="ref-file-input" accept="image/*" class="hidden" onchange="uploadReferenceImage(event)" />
+                </label>
+              </div>
+
+              <!-- Scene Topic + Presets -->
+              <div class="space-y-2">
+                <label for="topic-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Scene / Outfit / Concept Prompt</label>
+                <textarea id="topic-input" rows="2" placeholder="e.g. Golden hour coffee on a rooftop terrace in linen summer outfit, candid smartphone look..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-pink-500"></textarea>
+                <div id="ugc-topic-presets" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <!-- Optional Target Photo / Pinterest Search -->
+              <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-slate-300">Optional Pose / Outfit Inspiration Photo</span>
+                  <div class="flex items-center gap-2">
+                    <span id="target-upload-badge" class="hidden text-[11px] text-emerald-300 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded-lg"></span>
+                    <label class="cursor-pointer text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1 rounded-lg border border-slate-700">
+                      <i class="fa-solid fa-image mr-1"></i>Upload Target Photo
+                      <input type="file" id="target-file-input" accept="image/*" class="hidden" onchange="uploadTargetPhoto(event)" />
+                    </label>
+                  </div>
+                </div>
+                <div id="pinterest-search-box" class="hidden space-y-2 pt-1 border-t border-slate-800/70">
+                  <div class="flex gap-2">
+                    <input id="pinterest-query-input" type="text" placeholder="Search Pinterest inspiration (requires Full profile)..." class="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100" />
+                    <button onclick="searchPinterest()" id="btn-search-pinterest" class="px-3.5 py-1.5 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-lg">Find Pins</button>
+                  </div>
+                  <div id="pinterest-pins-grid" class="hidden grid grid-cols-4 gap-2 max-h-60 overflow-y-auto p-1"></div>
+                </div>
+                <div id="pinterest-lite-note" class="text-[11px] text-slate-500">
+                  Running in <code class="text-slate-300">lite</code> profile — Pinterest headless scraping is disabled to keep RAM &lt; 1 GB (upload target photos directly or run <code class="text-slate-300">--profile full</code>).
+                </div>
+              </div>
+
+              <!-- Engine & Format Selectors -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">AI Engine</label>
+                  <select id="ugc-engine-select" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-semibold">
+                    <option value="gemini_flash" selected>Gemini Image AI (Fast • Cloud API)</option>
+                    <option value="gemini_pro">Gemini Pro Image AI (High Fidelity)</option>
+                    <option value="insightface" id="opt-insightface" disabled>InsightFace Swap (Full Profile + ONNX)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Output Format</label>
+                  <select id="ugc-gen-mode-select" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-semibold">
+                    <option value="photo_reel" selected>Photo Reel (9:16 + Music)</option>
+                    <option value="motion_reel">Motion Reel (Ken Burns Zoom + Music)</option>
+                    <option value="normal_post">Static Feed Post (JPG)</option>
+                  </select>
+                </div>
+              </div>
+
+              <button id="btn-generate-ugc" onclick="startUGCGeneration()" class="w-full py-3.5 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-bold rounded-xl shadow-lg shadow-pink-600/20 flex items-center justify-center gap-2 transition text-sm">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Generate AI UGC Media</span>
+              </button>
+
+              <div id="ugc-progress-container" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span id="ugc-progress-msg" class="text-pink-400 font-medium">Starting...</span>
+                  <span id="ugc-progress-pct" class="text-slate-300 font-bold">0%</span>
+                </div>
+                <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                  <div id="ugc-progress-bar" class="bg-gradient-to-r from-pink-500 to-purple-500 h-full w-0 transition-all duration-300"></div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- ================= STREAM & VIDEO CLIPPER PANEL ================= -->
+          <div id="clipping-panel" class="hidden space-y-6">
+
+            <!-- Card 1: On-Demand SupoClip -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-800/80 pb-4 flex-wrap gap-2">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center border border-emerald-500/20">
+                    <i class="fa-solid fa-scissors"></i>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-base">SupoClip AI Clipping Agent</h3>
+                    <p class="text-xs text-slate-400">Extract scene-complete 9:16 Reels from YouTube, Twitch, or Kick videos &amp; livestreams</p>
+                  </div>
+                </div>
+                <button onclick="loadSupoClips()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl border border-slate-700 flex items-center gap-1.5">
+                  <i class="fa-solid fa-rotate"></i><span>Refresh Clips</span>
+                </button>
+              </div>
+
+              <div class="space-y-2">
+                <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Source URL (YouTube, Twitch, or Kick)</label>
+                <div class="flex gap-2">
+                  <input id="supoclip-url-input" type="url" placeholder="https://www.youtube.com/watch?v=... or https://www.twitch.tv/..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  <button onclick="probeSupoSourceUrl()" id="btn-probe-supoclip" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Check Video</button>
+                </div>
+                <div id="supoclip-source-preview" class="hidden bg-slate-950 border border-emerald-500/30 rounded-xl p-3 flex items-center gap-3"></div>
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Clip Focus (optional — auto-detects if blank)</label>
+                <input id="supoclip-topic-input" type="text" placeholder="e.g. Funny reactions, Pro tips, Clutch plays..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Clips Count</label>
+                  <select id="supoclip-count-select" class="w-full bg-slate-900 border border-slate-700 text-emerald-400 rounded-lg px-2.5 py-2 text-xs font-bold">
+                    <option value="1">1 Clip</option>
+                    <option value="3" selected>3 Clips</option>
+                    <option value="5">5 Clips</option>
+                    <option value="8">8 Clips</option>
+                    <option value="10">10 Clips</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Target Length</label>
+                  <select id="supoclip-duration-select" class="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 text-xs font-semibold">
+                    <option value="15">~15s Short</option>
+                    <option value="30" selected>~30s Full Scene</option>
+                    <option value="45">~45s Extended</option>
+                    <option value="60">~60s Segment</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">9:16 Framing</label>
+                  <select id="supoclip-layout-select" class="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 text-xs font-semibold">
+                    <option value="blur_gaming" selected>16:9 + Blur Backdrop</option>
+                    <option value="cinema_zoom">Cinema Zoom + Blur</option>
+                    <option value="center_crop">Full-Screen Center Crop</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-4 text-xs text-slate-300">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="supoclip-hook-toggle" checked class="accent-emerald-500 w-4 h-4 rounded" />
+                  <span>Burn top headline banner</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="supoclip-captions-toggle" checked class="accent-amber-400 w-4 h-4 rounded" />
+                  <span>Burn synced karaoke captions (Whisper)</span>
+                </label>
+              </div>
+
+              <button id="btn-generate-supoclips" onclick="generateSupoClips()" class="w-full py-3.5 bg-gradient-to-r from-emerald-600 via-teal-600 to-purple-600 hover:from-emerald-500 hover:via-teal-500 hover:to-purple-500 text-white font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 text-sm transition">
+                <i class="fa-solid fa-scissors"></i>
+                <span>Extract &amp; Render Vertical Clips</span>
+              </button>
+              <div id="supoclip-status" class="hidden p-3 rounded-xl text-xs text-center font-medium"></div>
+            </div>
+
+            <!-- Card 2: 24/7 Live Stream & Channel Watcher -->
+            <div class="bg-slate-900/95 border border-purple-500/25 rounded-2xl p-6 shadow-2xl space-y-5 relative overflow-hidden">
+              <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-purple-500 via-pink-500 to-emerald-400"></div>
+              <div class="flex flex-wrap items-center justify-between border-b border-slate-800/80 pb-4 gap-3 pt-1">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-300 flex items-center justify-center border border-purple-500/30">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-base text-slate-100">24/7 Live Stream &amp; Channel Watcher</h3>
+                    <p class="text-xs text-slate-400">Monitors Twitch &amp; YouTube 24/7, scores sec-by-sec virality, collects batch winners, and schedules Reels automatically.</p>
+                  </div>
+                </div>
+                <button onclick="refreshSupoWatchLive(true)" id="btn-refresh-watch-live" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/35 px-3 py-1.5 rounded-xl font-semibold flex items-center gap-1.5">
+                  <i class="fa-solid fa-arrows-rotate"></i><span>Refresh Live</span>
+                </button>
+              </div>
+
+              <!-- Local VM / Container Telemetry Strip -->
+              <div id="vm-telemetry-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-3 text-[11px]"></div>
+
+              <!-- Global Scan Window & Constant Hashtags -->
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Rolling Live Scan Window</label>
+                    <select id="watch-live-sec" onchange="updateSupoWatchMode()" class="w-full bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-2 text-xs font-semibold">
+                      <option value="360" selected>360s Rolling Stream (6m Scan)</option>
+                      <option value="240">240s Rolling Stream (4m Scan)</option>
+                      <option value="180">180s Rolling Stream (3m Scan)</option>
+                      <option value="120">120s Rolling Stream (2m Quick Scan)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">Global Constant Hashtags</label>
+                    <div class="flex gap-2">
+                      <input id="watch-constant-hashtags" type="text" placeholder="#viral #clips #reels" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100" />
+                      <button onclick="updateSupoWatchMode()" class="text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 px-3 py-1.5 rounded-lg font-semibold">Save</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Add Watchlist Channel Form -->
+              <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-3">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                  <select id="watch-add-platform" class="md:col-span-3 bg-slate-900 border border-slate-700 text-slate-100 rounded-xl px-3 py-2 text-xs font-bold">
+                    <option value="twitch">Twitch Channel</option>
+                    <option value="youtube">YouTube Channel</option>
+                  </select>
+                  <input id="watch-add-handle" type="text" placeholder="Handle or URL (e.g. twitch.tv/creator, youtube.com/@channel)" class="md:col-span-6 bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100" />
+                  <button onclick="addSupoWatchAccount()" id="btn-watch-add" class="md:col-span-3 bg-gradient-to-r from-purple-600 to-emerald-600 hover:from-purple-500 hover:to-emerald-500 text-white font-bold rounded-xl px-4 py-2 text-xs flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-plus"></i><span>Add Channel</span>
+                  </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-4 text-xs text-slate-300">
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="watch-add-live" checked class="accent-purple-500" /><span>Watch Live</span></label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="watch-add-videos" checked class="accent-emerald-500" /><span>Watch VODs/Videos</span></label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="watch-add-autopub" checked class="accent-pink-500" /><span>Auto-Queue &amp; Publish to IG</span></label>
+                  <div class="flex items-center gap-1.5">
+                    <span>Batch Size:</span>
+                    <input type="number" id="watch-add-batch" value="5" min="1" max="10" class="w-14 bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-xs text-center" />
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span>Clip Sec:</span>
+                    <input type="number" id="watch-add-duration" value="30" min="15" max="60" class="w-14 bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-xs text-center" />
+                  </div>
+                </div>
+                <details class="text-[11px] text-slate-400">
+                  <summary class="cursor-pointer hover:text-slate-200">Optional: YouTube Cookies (if yt-dlp needs age/bot-check cookies on a cloud VM)</summary>
+                  <div class="mt-2 space-y-2">
+                    <textarea id="watch-yt-cookies-input" rows="3" placeholder="# Netscape HTTP Cookie File..." class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-[11px] font-mono text-slate-200"></textarea>
+                    <button onclick="saveYoutubeCookies()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs border border-slate-700">Save Cookies</button>
+                  </div>
+                </details>
+              </div>
+
+              <div id="watch-status-msg" class="hidden rounded-xl px-3 py-2 text-xs font-medium border"></div>
+
+              <!-- Watched Channels List -->
+              <div id="watch-accounts-list" class="space-y-3"></div>
+
+              <!-- Anti-Spam Publish Queue -->
+              <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 class="text-xs font-bold text-slate-200 flex items-center gap-2">
+                      <i class="fa-solid fa-clock text-purple-400"></i>
+                      <span>Anti-Spam Publish Queue</span>
+                      <span id="watch-queue-count" class="text-[10px] bg-purple-900/60 text-purple-200 px-2 py-0.5 rounded-full">0 queued</span>
+                    </h4>
+                    <p id="watch-queue-timing" class="text-[11px] text-slate-400 mt-0.5">Ready for immediate slot</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <select id="watch-publish-interval" onchange="setWatchPublishInterval()" class="bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-2 py-1 text-xs">
+                      <option value="3600">1 Reel / 1h</option>
+                      <option value="7200">1 Reel / 2h</option>
+                      <option value="14400">1 Reel / 4h</option>
+                    </select>
+                    <button id="btn-toggle-publish-pause" onclick="togglePublishPause()" class="text-xs px-3 py-1 rounded-lg font-bold border transition"></button>
+                  </div>
+                </div>
+                <div id="watch-publish-queue-list" class="space-y-2"></div>
+              </div>
+
+              <!-- Recent Auto-Clip Events -->
+              <div class="space-y-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Recent Watcher Activity</h4>
+                <div id="watch-events-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+              </div>
+            </div>
+
+            <!-- Card 3: Generated Clips Gallery -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-base flex items-center gap-2">
+                  <i class="fa-solid fa-film text-emerald-400"></i>
+                  <span>Generated Clips Gallery</span>
+                </h3>
+                <button onclick="clearAllSupoClips()" class="text-xs text-red-400 hover:text-red-300 bg-red-950/40 border border-red-900/50 px-3 py-1 rounded-lg">Clear All</button>
+              </div>
+              <div id="supoclip-gallery-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+
+          </div>
+
+          <!-- ================= SHARED CAPTION & PUBLISH CARD ================= -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+              <div class="flex items-center gap-2.5">
+                <i class="fa-solid fa-paper-plane text-purple-400"></i>
+                <h3 class="font-bold text-base">Caption &amp; Instagram Publisher</h3>
+              </div>
+              <button onclick="generateAICaption()" id="btn-ai-caption" class="text-xs bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 px-3 py-1.5 rounded-xl font-semibold flex items-center gap-1.5">
+                <i class="fa-solid fa-wand-sparkles"></i><span>AI Caption &amp; Tags</span>
+              </button>
+            </div>
+            <textarea id="caption-input" rows="4" placeholder="Write your Instagram caption + hashtags or click 'AI Caption & Tags'..." oninput="updateCaptionCount()" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span id="caption-char-count">0 / 2200 chars</span>
+              <div class="flex items-center gap-2">
+                <button onclick="enqueueCurrentPreview()" id="btn-enqueue" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold flex items-center gap-1.5 transition">
+                  <i class="fa-solid fa-clock"></i><span>Add to Schedule Queue</span>
+                </button>
+                <button onclick="publishCurrentPreview()" id="btn-publish" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold flex items-center gap-2 shadow-lg shadow-purple-600/20 transition">
+                  <i class="fa-brands fa-instagram"></i><span id="btn-publish-label">Publish Now</span>
+                </button>
+              </div>
+            </div>
+            <div id="publish-result-box" class="hidden rounded-xl p-3 text-xs border"></div>
+          </div>
+
+        </div>
+
+        <!-- Right Column (5 cols): 9:16 Phone Preview + Insights -->
+        <div class="lg:col-span-5 space-y-6">
+
+          <!-- Phone Mockup Preview -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-slate-200 flex items-center gap-2">
+                <i class="fa-solid fa-mobile-screen text-pink-400"></i>
+                <span>9:16 Live Preview</span>
+              </h3>
+              <button onclick="openFullscreenPreview()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1 rounded-lg border border-slate-700">
+                <i class="fa-solid fa-expand mr-1"></i>Fullscreen
+              </button>
+            </div>
+            <div id="phone-container" class="relative mx-auto w-full max-w-[300px] aspect-[9/16] bg-black rounded-3xl overflow-hidden border-4 border-slate-800 shadow-2xl flex items-center justify-center">
+              <button onclick="exitFullscreenPreview()" class="fullscreen-exit-btn fixed top-4 right-4 z-50 bg-black/70 text-white px-3 py-1.5 rounded-xl text-xs">Exit</button>
+              <video id="preview-player" class="hidden w-full h-full object-contain" controls playsinline></video>
+              <img id="preview-image" class="hidden w-full h-full object-contain" alt="Preview" />
+              <div id="preview-empty" class="text-center p-6 space-y-2 text-slate-500">
+                <i class="fa-solid fa-photo-film text-3xl"></i>
+                <p class="text-xs">Upload media, generate AI UGC, or extract a viral clip to preview it here.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Insights & Followers Card -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div class="flex gap-2">
+                <button id="insights-tab-posts" onclick="switchInsightsTab('posts')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white">Recent Posts</button>
+                <button id="insights-tab-followers" onclick="switchInsightsTab('followers')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">Followers Log</button>
+              </div>
+              <button onclick="refreshInsights()" class="text-xs text-slate-400 hover:text-white"><i class="fa-solid fa-rotate"></i></button>
+            </div>
+
+            <div id="insights-posts-panel" class="space-y-3">
+              <div id="posts-grid" class="grid grid-cols-3 gap-2"></div>
+            </div>
+
+            <div id="insights-followers-panel" class="hidden space-y-3">
+              <div class="flex gap-2">
+                <input id="manual-follower-input" type="text" placeholder="Log @handle..." class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs" />
+                <button onclick="addManualFollower()" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-bold">Add</button>
+              </div>
+              <div id="followers-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= CONNECT / EDIT ACCOUNT MODAL ================= -->
+  <div id="account-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 id="acc-modal-title" class="text-base font-bold text-white">Connect Instagram Account</h3>
+        <button onclick="closeAccountModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <input type="hidden" id="acc-edit-id" value="" />
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Connection Provider</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="prov-btn-graph" onclick="setModalProvider('graph_api')" class="py-2 px-3 rounded-xl border-2 border-purple-500 bg-purple-950/30 text-white font-bold">Direct Meta Graph API</button>
+            <button type="button" id="prov-btn-composio" onclick="setModalProvider('composio')" class="py-2 px-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold">Composio OAuth</button>
+          </div>
+        </div>
+
+        <div id="modal-graph-fields" class="space-y-2.5">
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Instagram Graph API Access Token</label>
+            <input id="acc-access-token" type="password" placeholder="IGAA... or EAA... (leave blank when editing to keep existing token)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">IG User ID (auto-detected if blank)</label>
+              <input id="acc-ig-user-id" type="text" placeholder="1784140..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Graph API Base</label>
+              <select id="acc-graph-base" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100">
+                <option value="https://graph.instagram.com/v21.0">graph.instagram.com/v21.0 (IG Login)</option>
+                <option value="https://graph.facebook.com/v21.0">graph.facebook.com/v21.0 (FB Login)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="modal-composio-fields" class="hidden space-y-2.5">
+          <div class="flex items-end gap-2">
+            <div class="flex-1">
+              <label class="block font-semibold text-slate-300 mb-1">Composio Connected Account ID</label>
+              <input id="acc-composio-id" type="text" placeholder="ca_..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+            </div>
+            <button type="button" onclick="discoverComposioAccounts()" class="px-3 py-2 bg-pink-600 hover:bg-pink-500 text-white font-bold rounded-xl shrink-0">Discover</button>
+          </div>
+          <div id="composio-discovered-list" class="hidden space-y-1 bg-slate-950 p-2 rounded-xl border border-slate-800"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Instagram @username (optional)</label>
+            <input id="acc-username" type="text" placeholder="your_handle" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Display Name</label>
+            <input id="acc-name" type="text" placeholder="My Creator Page" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Niche / Topic</label>
+            <input id="acc-niche" type="text" value="Creator & Reels" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Theme Color</label>
+            <select id="acc-badge-color" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100">
+              <option value="purple">Purple</option>
+              <option value="pink">Pink</option>
+              <option value="emerald">Emerald</option>
+              <option value="sky">Sky Blue</option>
+              <option value="amber">Amber</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Enabled Workflows</label>
+          <div class="flex gap-4 bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="acc-mode-ugc" checked class="accent-pink-500" />
+              <span>UGC Posting Studio</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="acc-mode-clipping" checked class="accent-emerald-500" />
+              <span>24/7 Stream &amp; Video Clipping</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Persona / Visual Style Notes (optional)</label>
+          <input id="acc-persona" type="text" placeholder="e.g. Minimalist travel creator, warm editorial aesthetic..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Always-Include Hashtags (optional)</label>
+          <input id="acc-hashtags" type="text" placeholder="#reels #creator" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+        </div>
+      </div>
+
+      <div id="acc-modal-msg" class="hidden text-xs rounded-xl p-2.5 border"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <button type="button" id="btn-acc-delete" onclick="deleteModalAccount()" class="hidden px-3 py-2 rounded-xl bg-red-950/60 hover:bg-red-900 text-red-300 border border-red-700/50 text-xs font-bold">Delete</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeAccountModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Cancel</button>
+          <button type="button" onclick="saveAccountModal()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-xs font-bold">Save Account</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= UNIFIED SETTINGS MODAL ================= -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2"><i class="fa-solid fa-gear text-purple-400"></i><span>Studio Settings &amp; API Keys</span></h3>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="font-bold text-slate-300">Gemini API Key</label>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-purple-400 hover:underline">Get key &rarr;</a>
+          </div>
+          <input id="set-gemini-key" type="password" placeholder="AIza... (leave blank to keep existing)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+          <span id="set-gemini-status" class="text-[11px] text-slate-400"></span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Composio API Key (optional)</label>
+            <input id="set-composio-key" type="password" placeholder="Leave blank to keep" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+            <span id="set-composio-status" class="text-[11px] text-slate-400"></span>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Composio User ID</label>
+            <input id="set-composio-uid" type="text" placeholder="default" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Public Base URL (optional, avoids 3rd-party video upload)</label>
+          <input id="set-public-url" type="url" placeholder="https://studio.yourdomain.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Gemini Text Model</label>
+            <input id="set-gemini-model" type="text" placeholder="gemini-2.5-flash" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Dashboard Password (optional)</label>
+            <input id="set-dashboard-pw" type="password" placeholder="Leave blank to keep/disable" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100" />
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5">
+          <div class="font-bold text-slate-300">Detected Capabilities</div>
+          <div id="set-capabilities-pills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Close</button>
+        <button onclick="saveSettingsModal()" class="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FALLBACK THEATER MODAL ================= -->
+  <div id="theater-modal" class="hidden fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
+    <button onclick="closeTheaterModal()" class="fixed top-4 right-4 bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold">Close</button>
+    <video id="theater-player" class="hidden max-h-[92vh] aspect-[9/16]" controls playsinline></video>
+    <img id="theater-image" class="hidden max-h-[92vh] aspect-[9/16] object-contain" alt="Theater Preview" />
+  </div>
+
+  <!-- ================= DELETE / HIDE POST MODAL ================= -->
+  <div id="delete-post-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <h3 class="text-base font-bold text-white">Sync / Hide Post</h3>
+      <p class="text-xs text-slate-400">Meta's Graph API does not allow third-party tools to delete published IG posts remotely. Open the post on Instagram to delete it there, then click Verify &amp; Sync, or hide it locally from this dashboard.</p>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button onclick="closeDeleteModal()" class="px-3 py-2 rounded-xl bg-slate-800 text-xs">Cancel</button>
+        <a id="del-open-ig-link" href="#" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-pink-600 text-white text-xs font-bold">Open on IG</a>
+        <button onclick="confirmPostAction('hide_local')" class="px-3 py-2 rounded-xl bg-slate-700 text-white text-xs font-bold">Hide Locally</button>
+        <button onclick="confirmPostAction('confirm_deleted')" class="px-3 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold">Verify Deleted</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let accountsData = [];
+    let currentAccountId = null;
+    let currentStudioMode = "ugc";
+    let currentModalProvider = "graph_api";
+    let runtimeCapabilities = {};
+    let selectedTargetUrl = null;
+    let selectedTargetFilename = null;
+    let selectedClipMeta = null;
+    let deleteTargetPost = null;
+    let watchPollInterval = null;
+    let statusPollInterval = null;
+    let clipsById = {};
+    let postsById = {};
+    let activePresets = [];
+
+    const FALLBACK_AVATAR = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%231e293b'/><text x='50' y='58' font-size='44' text-anchor='middle' fill='%23a855f7'>IG</text></svg>";
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function safeHttpUrl(url) {
+      const s = String(url ?? "").trim();
+      return /^https?:\/\//i.test(s) ? s : "#";
+    }
+
+    function showToast(msg, ok = true) {
+      const el = document.getElementById("global-toast");
+      el.className = `rounded-2xl px-4 py-3 text-xs font-semibold border flex items-center justify-between shadow-lg ${
+        ok ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-200" : "bg-red-950/60 border-red-500/40 text-red-200"
+      }`;
+      el.innerHTML = `<span>${escapeHtml(msg)}</span><button onclick="this.parentElement.classList.add('hidden')" class="ml-4 opacity-70 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>`;
+      el.classList.remove("hidden");
+    }
+
+    async function apiFetch(url, options = {}) {
+      const res = await fetch(url, options);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.message || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function initStudio() {
+      await loadHealth();
+      await loadAudioTracks();
+      await loadAccounts(false);
+      if (accountsData.length > 0) {
+        loadAccounts(true).catch(() => {});
+      }
+      statusPollInterval = setInterval(pollPipelineStatus, 3000);
+      watchPollInterval = setInterval(() => {
+        if (!document.hidden && currentAccountId && currentStudioMode === "clipping") {
+          loadWatchlist(false);
+        }
+      }, 6000);
+    }
+
+    async function loadHealth() {
+      try {
+        const h = await apiFetch("/api/health");
+        runtimeCapabilities = h.capabilities || {};
+        const badge = document.getElementById("runtime-profile-badge");
+        const isFull = (h.profile || "lite") === "full";
+        badge.textContent = isFull ? "Full Studio" : "Lite VM";
+        badge.className = `text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+          isFull ? "bg-purple-950/80 text-purple-300 border-purple-500/40" : "bg-emerald-950/80 text-emerald-300 border-emerald-500/40"
+        }`;
+
+        const hasPlaywright = Boolean(runtimeCapabilities.playwright);
+        document.getElementById("pinterest-search-box").classList.toggle("hidden", !hasPlaywright);
+        document.getElementById("pinterest-lite-note").classList.toggle("hidden", hasPlaywright);
+
+        const insOpt = document.getElementById("opt-insightface");
+        insOpt.disabled = !(runtimeCapabilities.insightface && runtimeCapabilities.inswapper_model);
+      } catch (e) {}
+    }
+
+    async function loadAudioTracks() {
+      try {
+        const res = await apiFetch("/api/ugc/audio-tracks");
+        const sel = document.getElementById("ugc-audio-select");
+        sel.innerHTML = `<option value="">Auto-Rotate Mixkit Tracks</option>` + (res.tracks || []).map(t =>
+          `<option value="${escapeHtml(t.file)}">${escapeHtml(t.title)}${t.artist ? " — " + escapeHtml(t.artist) : ""}</option>`
+        ).join("");
+      } catch (e) {}
+    }
+
+    async function loadAccounts(refreshLive = true) {
+      try {
+        accountsData = await apiFetch(`/api/accounts?refresh=${refreshLive ? "true" : "false"}`);
+        renderAccountTabs();
+        if (!accountsData.length) {
+          document.getElementById("empty-onboarding").classList.remove("hidden");
+          document.getElementById("workspace-root").classList.add("hidden");
+          currentAccountId = null;
+          return;
+        }
+        document.getElementById("empty-onboarding").classList.add("hidden");
+        document.getElementById("workspace-root").classList.remove("hidden");
+        const savedId = localStorage.getItem("instaflow_active_account");
+        const target = accountsData.find(a => a.id === currentAccountId)
+          || accountsData.find(a => a.id === savedId)
+          || accountsData[0];
+        selectAccount(target.id);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    function renderAccountTabs() {
+      const bar = document.getElementById("account-tabs-bar");
+      if (!accountsData.length) {
+        bar.innerHTML = `<span class="px-3 py-1.5 text-xs text-slate-500">No accounts yet</span>`;
+        return;
+      }
+      bar.innerHTML = accountsData.map(acc => {
+        const active = acc.id === currentAccountId;
+        const uname = acc.username ? `@${acc.username}` : acc.name;
+        return `
+          <button onclick="selectAccount('${escapeHtml(acc.id)}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+            active ? "bg-purple-600 text-white shadow-md shadow-purple-600/25" : "text-slate-400 hover:text-white hover:bg-slate-900"
+          }">
+            <span>${escapeHtml(uname)}</span>
+            <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-900/70 border border-slate-700/60">${Number(acc.followers_count || 0)}</span>
+          </button>`;
+      }).join("");
+    }
+
+    function selectAccount(accountId) {
+      const acc = accountsData.find(a => a.id === accountId);
+      if (!acc) return;
+      currentAccountId = acc.id;
+      localStorage.setItem("instaflow_active_account", acc.id);
+      renderAccountTabs();
+
+      document.getElementById("profile-pic").src = safeHttpUrl(acc.profile_picture_url) === "#" ? FALLBACK_AVATAR : acc.profile_picture_url;
+      document.getElementById("profile-name").textContent = acc.name || acc.username || "Creator";
+      document.getElementById("profile-username").textContent = acc.username ? `@${acc.username}` : acc.id;
+      document.getElementById("profile-bio").textContent = acc.biography || "";
+      document.getElementById("profile-niche").textContent = acc.niche || "";
+      document.getElementById("account-provider-badge").textContent = acc.provider === "composio" ? "COMPOSIO" : "GRAPH API";
+      document.getElementById("stat-posts").textContent = acc.media_count ?? 0;
+      document.getElementById("stat-followers").textContent = acc.followers_count ?? 0;
+      document.getElementById("stat-following").textContent = acc.follows_count ?? 0;
+      document.getElementById("btn-publish-label").textContent = acc.username ? `Publish to @${acc.username}` : "Publish Now";
+
+      const modes = acc.modes && acc.modes.length ? acc.modes : ["ugc", "clipping"];
+      document.getElementById("profile-modes-badges").innerHTML = modes.map(m =>
+        `<span class="text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+          m === "ugc" ? "bg-pink-950/60 text-pink-300 border-pink-500/30" : "bg-emerald-950/60 text-emerald-300 border-emerald-500/30"
+        }">${m === "ugc" ? "UGC" : "Clipping"}</span>`
+      ).join("");
+
+      const hasUgc = modes.includes("ugc");
+      const hasClip = modes.includes("clipping");
+      document.getElementById("mode-tab-ugc").classList.toggle("hidden", !hasUgc);
+      document.getElementById("mode-tab-clipping").classList.toggle("hidden", !hasClip);
+      if (!modes.includes(currentStudioMode)) {
+        currentStudioMode = modes[0];
+      }
+      setStudioMode(currentStudioMode);
+
+      const presets = (acc.default_prompts && acc.default_prompts.length) ? acc.default_prompts : [
+        "Golden hour rooftop portrait with soft natural light",
+        "Minimalist city cafe aesthetic morning moment",
+        "Behind-the-scenes studio workflow in crisp 9:16 framing"
+      ];
+      activePresets = presets;
+      document.getElementById("ugc-topic-presets").innerHTML = presets.map((p, idx) =>
+        `<button type="button" onclick="applyPresetTopic(${idx})" class="text-[11px] bg-slate-950 hover:bg-pink-950/40 text-slate-300 border border-slate-800 px-2.5 py-1 rounded-lg transition">${escapeHtml(p.slice(0, 42))}${p.length > 42 ? "..." : ""}</button>`
+      ).join("");
+
+      loadReferenceImage();
+      pollPipelineStatus();
+      loadSupoClips();
+      loadWatchlist(false);
+      refreshInsights();
+    }
+
+    function applyPresetTopic(idx) {
+      if (activePresets[idx] !== undefined) {
+        document.getElementById("topic-input").value = activePresets[idx];
+      }
+    }
+
+    function setStudioMode(mode) {
+      currentStudioMode = mode;
+      const isUgc = mode === "ugc";
+      document.getElementById("ugc-panel").classList.toggle("hidden", !isUgc);
+      document.getElementById("clipping-panel").classList.toggle("hidden", isUgc);
+      document.getElementById("mode-tab-ugc").className = `px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+        isUgc ? "bg-pink-600 text-white shadow-md shadow-pink-600/20" : "bg-slate-800 text-slate-300 hover:text-white"
+      }`;
+      document.getElementById("mode-tab-clipping").className = `px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+        !isUgc ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20" : "bg-slate-800 text-slate-300 hover:text-white"
+      }`;
+      if (!isUgc) {
+        loadWatchlist(false);
+        loadSupoClips();
+      }
+    }
+
+    async function testCurrentAccount() {
+      if (!currentAccountId) return;
+      try {
+        const res = await apiFetch(`/api/accounts/${encodeURIComponent(currentAccountId)}/test`, { method: "POST" });
+        showToast(`Connected @${res.account.username || res.account.name} (${res.account.followers_count} followers)!`, true);
+        await loadAccounts(false);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    // ==================== Preview Helpers ====================
+    function renderPreview(mediaUrl, mediaType) {
+      const vid = document.getElementById("preview-player");
+      const img = document.getElementById("preview-image");
+      const empty = document.getElementById("preview-empty");
+      if (!mediaUrl) {
+        vid.classList.add("hidden");
+        img.classList.add("hidden");
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+      if (mediaType === "IMAGE") {
+        vid.pause();
+        vid.classList.add("hidden");
+        img.src = mediaUrl;
+        img.classList.remove("hidden");
+      } else {
+        img.classList.add("hidden");
+        if (vid.getAttribute("data-src") !== mediaUrl) {
+          vid.src = mediaUrl;
+          vid.setAttribute("data-src", mediaUrl);
+        }
+        vid.classList.remove("hidden");
+      }
+    }
+
+    function openFullscreenPreview() {
+      const c = document.getElementById("phone-container");
+      if (c.requestFullscreen) c.requestFullscreen().catch(() => openTheaterModal());
+      else openTheaterModal();
+    }
+    function exitFullscreenPreview() {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+    function openTheaterModal() {
+      const vid = document.getElementById("preview-player");
+      const img = document.getElementById("preview-image");
+      const tv = document.getElementById("theater-player");
+      const ti = document.getElementById("theater-image");
+      if (!vid.classList.contains("hidden") && vid.src) {
+        ti.classList.add("hidden");
+        tv.src = vid.src;
+        tv.classList.remove("hidden");
+      } else if (!img.classList.contains("hidden") && img.src) {
+        tv.classList.add("hidden");
+        ti.src = img.src;
+        ti.classList.remove("hidden");
+      } else return;
+      document.getElementById("theater-modal").classList.remove("hidden");
+    }
+    function closeTheaterModal() {
+      document.getElementById("theater-player").pause();
+      document.getElementById("theater-modal").classList.add("hidden");
+    }
+
+    // ==================== UGC Studio Actions ====================
+    async function loadReferenceImage() {
+      if (!currentAccountId) return;
+      try {
+        const res = await apiFetch(`/api/influencer/reference?account_id=${encodeURIComponent(currentAccountId)}`);
+        const img = document.getElementById("ref-preview-img");
+        const ico = document.getElementById("ref-placeholder-icon");
+        const fn = document.getElementById("ref-filename");
+        if (res.has_reference && res.url) {
+          img.src = res.url;
+          img.classList.remove("hidden");
+          ico.classList.add("hidden");
+          fn.textContent = res.filename;
+        } else {
+          img.classList.add("hidden");
+          ico.classList.remove("hidden");
+          fn.textContent = "No character reference uploaded (optional)";
+        }
+      } catch (e) {}
+    }
+
+    async function uploadReferenceImage(event) {
+      const file = event.target.files[0];
+      if (!file || !currentAccountId) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("account_id", currentAccountId);
+      try {
+        await apiFetch("/api/influencer/upload-reference", { method: "POST", body: fd });
+        await loadReferenceImage();
+        showToast("Character reference uploaded!", true);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function uploadTargetPhoto(event) {
+      const file = event.target.files[0];
+      if (!file || !currentAccountId) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("account_id", currentAccountId);
+      try {
+        const res = await apiFetch("/api/ugc/upload-target", { method: "POST", body: fd });
+        selectedTargetFilename = res.target_filename;
+        selectedTargetUrl = null;
+        const badge = document.getElementById("target-upload-badge");
+        badge.textContent = `Target: ${res.target_filename}`;
+        badge.classList.remove("hidden");
+        showToast("Target inspiration photo uploaded!", true);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function uploadAndCompileUGC() {
+      const input = document.getElementById("ugc-upload-input");
+      if (!input.files.length || !currentAccountId) return showToast("Choose an image or video file first.", false);
+      const btn = document.getElementById("btn-ugc-upload");
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Processing...</span>`;
+      try {
+        const fd = new FormData();
+        fd.append("file", input.files[0]);
+        fd.append("account_id", currentAccountId);
+        fd.append("mode", document.getElementById("upload-mode-select").value);
+        fd.append("audio_file", document.getElementById("ugc-audio-select").value);
+        fd.append("duration", document.getElementById("ugc-duration-select").value);
+        const res = await apiFetch("/api/ugc/upload", { method: "POST", body: fd });
+        selectedClipMeta = null;
+        renderPreview(res.media_url, res.media_type);
+        showToast("Media compiled and ready in preview!", true);
+      } catch (e) {
+        showToast(e.message, false);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-film"></i><span>Compile &amp; Preview</span>`;
+      }
+    }
+
+    async function brainstormWithGemini() {
+      if (!currentAccountId) return;
+      try {
+        const res = await apiFetch(`/api/ai/idea?account_id=${encodeURIComponent(currentAccountId)}`);
+        document.getElementById("topic-input").value = res.idea || "";
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function searchPinterest() {
+      const q = document.getElementById("pinterest-query-input").value.trim() || document.getElementById("topic-input").value.trim();
+      if (!q) return showToast("Enter a search query first.", false);
+      try {
+        const res = await apiFetch("/api/influencer/pinterest-search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q, limit: 12 }),
+        });
+        const grid = document.getElementById("pinterest-pins-grid");
+        grid.innerHTML = (res.pins || []).map((p, idx) => `
+          <button type="button" onclick="selectPinterestPin('${escapeHtml(p.url)}', this)" class="pin-card rounded-lg overflow-hidden border-2 ${idx === 0 ? "border-pink-500" : "border-slate-800"} aspect-[3/4] bg-slate-900">
+            <img src="${escapeHtml(p.url)}" class="w-full h-full object-cover" alt="${escapeHtml(p.alt || "Pin")}" />
+          </button>`).join("");
+        grid.classList.remove("hidden");
+        if (res.pins && res.pins[0]) {
+          selectedTargetUrl = res.pins[0].url;
+          selectedTargetFilename = null;
+        }
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    function selectPinterestPin(url, btn) {
+      selectedTargetUrl = url;
+      selectedTargetFilename = null;
+      document.querySelectorAll(".pin-card").forEach(el => el.classList.replace("border-pink-500", "border-slate-800"));
+      btn.classList.replace("border-slate-800", "border-pink-500");
+    }
+
+    async function startUGCGeneration() {
+      if (!currentAccountId) return;
+      const payload = {
+        account_id: currentAccountId,
+        mode: document.getElementById("ugc-gen-mode-select").value,
+        topic: document.getElementById("topic-input").value.trim(),
+        target_url: selectedTargetUrl,
+        target_filename: selectedTargetFilename,
+        engine: document.getElementById("ugc-engine-select").value,
+        audio_file: document.getElementById("ugc-audio-select").value,
+        duration: Number(document.getElementById("ugc-duration-select").value || 6),
+      };
+      try {
+        await apiFetch("/api/ugc/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        document.getElementById("ugc-progress-container").classList.remove("hidden");
+        selectedClipMeta = null;
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function pollPipelineStatus() {
+      if (!currentAccountId) return;
+      try {
+        const s = await apiFetch(`/api/pipeline/status?account_id=${encodeURIComponent(currentAccountId)}`);
+        const progWrap = document.getElementById("ugc-progress-container");
+        if (s.status === "running") {
+          progWrap.classList.remove("hidden");
+          document.getElementById("ugc-progress-msg").textContent = s.message || "Working...";
+          document.getElementById("ugc-progress-pct").textContent = `${s.progress || 0}%`;
+          document.getElementById("ugc-progress-bar").style.width = `${s.progress || 0}%`;
+        } else if (s.status === "completed") {
+          progWrap.classList.add("hidden");
+          if (s.media_url && !selectedClipMeta) renderPreview(s.media_url, s.media_type);
+        } else if (s.status === "failed") {
+          document.getElementById("ugc-progress-msg").textContent = s.message || "Generation failed";
+        } else {
+          if (s.media_url && !selectedClipMeta) renderPreview(s.media_url, s.media_type);
+        }
+      } catch (e) {}
+    }
+
+    // ==================== SupoClip & 24/7 Watcher ====================
+    async function probeSupoSourceUrl() {
+      const url = document.getElementById("supoclip-url-input").value.trim();
+      if (!url) return;
+      const box = document.getElementById("supoclip-source-preview");
+      box.classList.remove("hidden");
+      box.innerHTML = `<span class="text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Probing stream/video metadata...</span>`;
+      try {
+        const res = await apiFetch("/api/supoclip/probe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        const src = res.source || {};
+        box.innerHTML = `
+          <div class="text-xs space-y-0.5 min-w-0">
+            <div class="font-bold text-white truncate">${escapeHtml(src.title || url)}</div>
+            <div class="text-[11px] text-emerald-300">${escapeHtml(src.platform || "")} ${src.is_live ? "• LIVE" : `• ${Math.round(src.duration || 0)}s`} • Subject: ${escapeHtml(res.detected_subject || "")}</div>
+          </div>`;
+      } catch (e) {
+        box.innerHTML = `<span class="text-xs text-red-400">${escapeHtml(e.message)}</span>`;
+      }
+    }
+
+    async function generateSupoClips() {
+      const url = document.getElementById("supoclip-url-input").value.trim();
+      if (!url || !currentAccountId) return showToast("Paste a YouTube, Twitch, or Kick URL first.", false);
+      const stBox = document.getElementById("supoclip-status");
+      const btn = document.getElementById("btn-generate-supoclips");
+      btn.disabled = true;
+      stBox.className = "p-3 rounded-xl text-xs text-center font-medium bg-slate-950 border border-emerald-500/30 text-emerald-300";
+      stBox.textContent = "Analyzing timeline & rendering vertical clips (this may take 1-3 minutes)...";
+      stBox.classList.remove("hidden");
+      try {
+        const res = await apiFetch("/api/supoclip/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url,
+            account_id: currentAccountId,
+            count: Number(document.getElementById("supoclip-count-select").value || 3),
+            clip_duration: Number(document.getElementById("supoclip-duration-select").value || 30),
+            layout: document.getElementById("supoclip-layout-select").value,
+            topic_focus: document.getElementById("supoclip-topic-input").value.trim(),
+            add_hook_overlay: document.getElementById("supoclip-hook-toggle").checked,
+            add_captions: document.getElementById("supoclip-captions-toggle").checked,
+            replace_existing: true,
+          }),
+        });
+        stBox.textContent = `Rendered ${res.count || 0} clips (${res.streaming_mode || "ok"})!`;
+        await loadSupoClips();
+        if (res.clips && res.clips[0]) {
+          selectSupoClip(res.clips[0].filename, res.clips[0].clip_id, res.clips[0].caption);
+        }
+      } catch (e) {
+        stBox.className = "p-3 rounded-xl text-xs text-center font-medium bg-red-950/60 border border-red-500/40 text-red-300";
+        stBox.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadSupoClips() {
+      if (!currentAccountId) return;
+      try {
+        const res = await apiFetch(`/api/supoclip/clips?limit=30&account_id=${encodeURIComponent(currentAccountId)}`);
+        const grid = document.getElementById("supoclip-gallery-grid");
+        const clips = res.clips || [];
+        clipsById = {};
+        if (!clips.length) {
+          grid.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-4 text-center">No clips rendered yet for this account.</div>`;
+          return;
+        }
+        clips.forEach(c => { if (c.clip_id) clipsById[c.clip_id] = c; });
+        grid.innerHTML = clips.map(c => `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5 flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(c.hook || c.title || c.filename)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(c.source_title || "")}</div>
+              </div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/30 shrink-0">${escapeHtml(c.virality_score || 90)}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="selectSupoClipById('${escapeHtml(c.clip_id)}')" class="flex-1 text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg font-semibold">Preview</button>
+              <button onclick="publishSupoClipById('${escapeHtml(c.clip_id)}')" class="flex-1 text-[11px] bg-purple-600 hover:bg-purple-500 text-white px-2.5 py-1.5 rounded-lg font-bold">Publish</button>
+              <button onclick="deleteSupoClip('${escapeHtml(c.clip_id)}')" class="text-[11px] bg-red-950/60 hover:bg-red-900 text-red-300 px-2.5 py-1.5 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>`).join("");
+      } catch (e) {}
+    }
+
+    function selectSupoClipById(clipId) {
+      const c = clipsById[clipId];
+      if (c) selectSupoClip(c.filename, c.clip_id, c.caption || "");
+    }
+
+    function publishSupoClipById(clipId) {
+      const c = clipsById[clipId];
+      if (c) publishSupoClipDirect(c.filename, c.clip_id, c.caption || "");
+    }
+
+    async function selectSupoClip(filename, clipId, caption) {
+      try {
+        const res = await apiFetch("/api/supoclip/select-clip", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename, account_id: currentAccountId }),
+        });
+        selectedClipMeta = { filename, clip_id: clipId };
+        renderPreview(res.media_url, "VIDEO");
+        if (caption) {
+          document.getElementById("caption-input").value = caption;
+          updateCaptionCount();
+        }
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function publishSupoClipDirect(filename, clipId, caption) {
+      if (!currentAccountId) return;
+      try {
+        const res = await apiFetch("/api/pipeline/publish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account_id: currentAccountId, filename, clip_id: clipId, caption, media_type: "VIDEO" }),
+        });
+        showToast(`Published Reel to @${res.account}!`, true);
+        loadSupoClips();
+        refreshInsights();
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function deleteSupoClip(clipId) {
+      try {
+        await apiFetch(`/api/supoclip/clips/${encodeURIComponent(clipId)}`, { method: "DELETE" });
+        loadSupoClips();
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function clearAllSupoClips() {
+      try {
+        await apiFetch("/api/supoclip/clips", { method: "DELETE" });
+        loadSupoClips();
+      } catch (e) {}
+    }
+
+    async function loadWatchlist(probe = false) {
+      if (!currentAccountId) return;
+      try {
+        const data = await apiFetch(`/api/supoclip/watchlist?probe=${probe ? "true" : "false"}&account_id=${encodeURIComponent(currentAccountId)}`);
+        renderWatchState(data);
+      } catch (e) {}
+    }
+
+    async function refreshSupoWatchLive() {
+      if (!currentAccountId) return;
+      const btn = document.getElementById("btn-refresh-watch-live");
+      btn.disabled = true;
+      try {
+        await apiFetch(`/api/supoclip/watchlist/refresh-live?account_id=${encodeURIComponent(currentAccountId)}`, { method: "POST" });
+        await loadWatchlist(false);
+      } catch (e) {
+        showToast(e.message, false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderWatchState(data) {
+      const tel = data.telemetry || {};
+      const strip = document.getElementById("vm-telemetry-strip");
+      strip.innerHTML = `
+        <div><span class="text-slate-500 block">Host / Profile</span><span class="font-bold text-slate-200">${escapeHtml(tel.os || "Linux")} (${escapeHtml(tel.profile || "lite")})</span></div>
+        <div><span class="text-slate-500 block">CPU</span><span class="font-bold text-emerald-300">${Number(tel.cpu_count || 1)} vCPU${tel.load_1m != null ? ` • load ${tel.load_1m}` : ""}</span></div>
+        <div><span class="text-slate-500 block">RAM</span><span class="font-bold text-purple-300">${tel.ram_total_mb ? `${tel.ram_used_mb ?? "?"}/${tel.ram_total_mb} MB` : "Host-managed"}</span></div>
+        <div><span class="text-slate-500 block">Disk Free</span><span class="font-bold text-sky-300">${tel.disk_free_gb != null ? `${tel.disk_free_gb} / ${tel.disk_total_gb} GB` : "--"}</span></div>`;
+
+      document.getElementById("watch-live-sec").value = String(data.live_watch_seconds || 360);
+      const hashInput = document.getElementById("watch-constant-hashtags");
+      if (document.activeElement !== hashInput) hashInput.value = data.constant_hashtags || "";
+      document.getElementById("watch-publish-interval").value = String(data.publish_interval_sec || 3600);
+
+      const paused = Boolean(data.publish_paused);
+      const pauseBtn = document.getElementById("btn-toggle-publish-pause");
+      pauseBtn.textContent = paused ? "Resume Publishing" : "Pause Publishing";
+      pauseBtn.className = `text-xs px-3 py-1 rounded-lg font-bold border transition ${
+        paused ? "bg-emerald-600 text-white border-emerald-500" : "bg-amber-950/60 text-amber-300 border-amber-500/40"
+      }`;
+
+      const chList = document.getElementById("watch-accounts-list");
+      const accs = data.accounts || [];
+      const states = data.channels_state || {};
+      if (!accs.length) {
+        chList.innerHTML = `<div class="text-xs text-slate-500 text-center py-4 bg-slate-950/50 rounded-xl border border-slate-800">No watched channels yet for this account. Add a Twitch or YouTube channel above.</div>`;
+      } else {
+        chList.innerHTML = accs.map(acc => {
+          const st = states[acc.id] || {};
+          const online = Boolean(st.is_online);
+          const batchDone = Number(st.batch_clips_done || 0);
+          const batchTarget = Number(acc.batch_size || 5);
+          return `
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full ${online ? "bg-red-500 animate-pulse" : "bg-slate-600"}"></span>
+                  <span class="text-xs font-bold text-white truncate">${escapeHtml(acc.display_name || acc.handle)}</span>
+                  <span class="text-[10px] uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300">${escapeHtml(acc.platform)}</span>
+                  ${online ? `<span class="text-[10px] font-bold text-red-400">LIVE${st.live_viewers ? ` (${st.live_viewers})` : ""}</span>` : ""}
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="scanWatchItem('${escapeHtml(acc.id)}')" class="text-[11px] bg-purple-600 hover:bg-purple-500 text-white px-2.5 py-1 rounded-lg font-bold">Scan Now</button>
+                  <button onclick="deleteWatchItem('${escapeHtml(acc.id)}')" class="text-[11px] bg-red-950/60 hover:bg-red-900 text-red-300 px-2.5 py-1 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+                </div>
+              </div>
+              <div class="text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+                <span>${st.is_clipping ? escapeHtml(st.clipping_detail || "Scanning...") : escapeHtml(st.live_title || "Monitoring 24/7")}</span>
+                <span class="text-emerald-300 font-semibold">Batch: ${batchDone}/${batchTarget} • Published: ${Number(st.published_total || 0)}</span>
+              </div>
+              ${st.last_error ? `<div class="text-[11px] text-amber-300">${escapeHtml(st.last_error)}</div>` : ""}
+            </div>`;
+        }).join("");
+      }
+
+      const q = data.publish_queue || [];
+      document.getElementById("watch-queue-count").textContent = `${q.length} queued`;
+      document.getElementById("watch-queue-timing").textContent = paused
+        ? "Publishing paused — clips keep accumulating"
+        : (q.length && q[0].scheduled_publish_at ? `Next scheduled slot: ${new Date(q[0].scheduled_publish_at * 1000).toLocaleTimeString()}` : "Queue empty — next clip publishes immediately");
+
+      const qEl = document.getElementById("watch-publish-queue-list");
+      qEl.innerHTML = q.length ? q.map(it => `
+        <div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs">
+          <div class="min-w-0">
+            <div class="font-bold text-white truncate">${escapeHtml(it.hook || it.title || it.filename)}</div>
+            <div class="text-[10px] text-slate-400">Score ${escapeHtml(it.virality_score || 90)} • ${it.scheduled_publish_at ? escapeHtml(new Date(it.scheduled_publish_at * 1000).toLocaleTimeString()) : ""}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="publishQueuedNow('${escapeHtml(it.queue_id)}')" class="px-2.5 py-1 bg-purple-600 hover:bg-purple-500 text-white rounded text-[11px] font-bold">Publish Now</button>
+            <button onclick="deleteQueuedItem('${escapeHtml(it.queue_id)}')" class="px-2 py-1 bg-red-950/60 text-red-300 rounded text-[11px]"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>`).join("") : `<div class="text-[11px] text-slate-500">No items waiting in queue.</div>`;
+
+      const evs = data.recent_events || [];
+      document.getElementById("watch-events-list").innerHTML = evs.length ? evs.slice(0, 8).map(ev => `
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-[11px] flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="font-bold text-white">${escapeHtml(ev.account_name || "")}</span>
+            <span class="text-slate-400 ml-1">${escapeHtml(ev.best_clip_hook || ev.batch_progress || "")}</span>
+          </div>
+          <div class="shrink-0">
+            ${ev.published && ev.permalink ? `<a href="${safeHttpUrl(ev.permalink)}" target="_blank" rel="noopener" class="text-emerald-400 hover:underline font-bold">Published &rarr;</a>` :
+              (ev.queued ? `<span class="text-purple-300 font-semibold">Queued</span>` : `<span class="text-slate-400">${escapeHtml(ev.batch_progress || "Captured")}</span>`)}
+          </div>
+        </div>`).join("") : `<div class="text-[11px] text-slate-500">No recent watcher activity yet.</div>`;
+    }
+
+    async function addSupoWatchAccount() {
+      const handle = document.getElementById("watch-add-handle").value.trim();
+      if (!handle || !currentAccountId) return showToast("Enter a Twitch or YouTube channel handle/URL.", false);
+      try {
+        await apiFetch("/api/supoclip/watchlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            platform: document.getElementById("watch-add-platform").value,
+            handle_or_url: handle,
+            target_account_id: currentAccountId,
+            watch_live: document.getElementById("watch-add-live").checked,
+            watch_videos: document.getElementById("watch-add-videos").checked,
+            auto_publish: document.getElementById("watch-add-autopub").checked,
+            batch_size: Number(document.getElementById("watch-add-batch").value || 5),
+            clip_duration: Number(document.getElementById("watch-add-duration").value || 30),
+          }),
+        });
+        document.getElementById("watch-add-handle").value = "";
+        showToast("Channel added to 24/7 watchlist!", true);
+        loadWatchlist(false);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function updateSupoWatchMode() {
+      try {
+        await apiFetch("/api/supoclip/watchlist/mode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            execution_mode: "local",
+            live_watch_seconds: Number(document.getElementById("watch-live-sec").value || 360),
+            constant_hashtags: document.getElementById("watch-constant-hashtags").value.trim(),
+          }),
+        });
+        showToast("Watcher settings saved!", true);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function scanWatchItem(itemId) {
+      try {
+        await apiFetch(`/api/supoclip/watchlist/${encodeURIComponent(itemId)}/scan`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ force_clip_latest: true, background: true }),
+        });
+        showToast("Background scan started!", true);
+        setTimeout(() => loadWatchlist(false), 1200);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function deleteWatchItem(itemId) {
+      try {
+        await apiFetch(`/api/supoclip/watchlist/${encodeURIComponent(itemId)}`, { method: "DELETE" });
+        loadWatchlist(false);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function togglePublishPause() {
+      const btn = document.getElementById("btn-toggle-publish-pause");
+      const wantPause = !btn.textContent.includes("Resume");
+      try {
+        await apiFetch("/api/supoclip/watchlist/publish-pause", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paused: wantPause }),
+        });
+        loadWatchlist(false);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function setWatchPublishInterval() {
+      try {
+        await apiFetch("/api/supoclip/watchlist/publish-interval", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ interval_sec: Number(document.getElementById("watch-publish-interval").value || 3600) }),
+        });
+        loadWatchlist(false);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function publishQueuedNow(qid) {
+      try {
+        const res = await apiFetch(`/api/supoclip/watchlist/queue/${encodeURIComponent(qid)}/publish-now`, { method: "POST" });
+        if (res.published) showToast("Published queued Reel!", true);
+        else showToast(res.error || "Could not publish queued item.", false);
+        loadWatchlist(false);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function deleteQueuedItem(qid) {
+      try {
+        await apiFetch(`/api/supoclip/watchlist/queue/${encodeURIComponent(qid)}`, { method: "DELETE" });
+        loadWatchlist(false);
+      } catch (e) {}
+    }
+
+    async function saveYoutubeCookies() {
+      const txt = document.getElementById("watch-yt-cookies-input").value.trim();
+      if (!txt) return;
+      try {
+        await apiFetch("/api/supoclip/watchlist/youtube-cookies", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cookies_text: txt }),
+        });
+        showToast("YouTube cookies saved!", true);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    // ==================== Caption & Publisher ====================
+    function updateCaptionCount() {
+      const len = document.getElementById("caption-input").value.length;
+      document.getElementById("caption-char-count").textContent = `${len} / 2200 chars`;
+    }
+
+    async function generateAICaption() {
+      if (!currentAccountId) return;
+      const prompt = document.getElementById("topic-input").value.trim() || document.getElementById("supoclip-topic-input").value.trim();
+      try {
+        const res = await apiFetch("/api/ai/caption", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account_id: currentAccountId, prompt }),
+        });
+        document.getElementById("caption-input").value = res.caption || "";
+        updateCaptionCount();
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function publishCurrentPreview() {
+      if (!currentAccountId) return;
+      const btn = document.getElementById("btn-publish");
+      const box = document.getElementById("publish-result-box");
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Publishing...</span>`;
+      try {
+        const body = {
+          account_id: currentAccountId,
+          caption: document.getElementById("caption-input").value,
+        };
+        if (selectedClipMeta) {
+          body.filename = selectedClipMeta.filename;
+          body.clip_id = selectedClipMeta.clip_id;
+          body.media_type = "VIDEO";
+        }
+        const res = await apiFetch("/api/pipeline/publish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        box.className = "rounded-xl p-3 text-xs border bg-emerald-950/50 border-emerald-500/40 text-emerald-200";
+        box.innerHTML = `Published to @${escapeHtml(res.account)}! <a href="${safeHttpUrl(res.permalink)}" target="_blank" rel="noopener" class="underline font-bold ml-1">View on Instagram &rarr;</a>`;
+        box.classList.remove("hidden");
+        refreshInsights();
+      } catch (e) {
+        box.className = "rounded-xl p-3 text-xs border bg-red-950/50 border-red-500/40 text-red-200";
+        box.textContent = e.message;
+        box.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-brands fa-instagram"></i><span>Publish Now</span>`;
+      }
+    }
+
+    async function enqueueCurrentPreview() {
+      if (!currentAccountId) return;
+      try {
+        const body = {
+          account_id: currentAccountId,
+          caption: document.getElementById("caption-input").value,
+          filename: selectedClipMeta ? selectedClipMeta.filename : null,
+        };
+        const res = await apiFetch("/api/pipeline/enqueue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        showToast(res.published ? "Published immediately!" : "Added to scheduled anti-spam queue!", true);
+        loadWatchlist(false);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    // ==================== Insights & Followers ====================
+    function switchInsightsTab(tab) {
+      const isPosts = tab === "posts";
+      document.getElementById("insights-posts-panel").classList.toggle("hidden", !isPosts);
+      document.getElementById("insights-followers-panel").classList.toggle("hidden", isPosts);
+      document.getElementById("insights-tab-posts").className = `px-3 py-1.5 rounded-lg text-xs font-bold ${isPosts ? "bg-purple-600 text-white" : "bg-slate-800 text-slate-300"}`;
+      document.getElementById("insights-tab-followers").className = `px-3 py-1.5 rounded-lg text-xs font-bold ${!isPosts ? "bg-purple-600 text-white" : "bg-slate-800 text-slate-300"}`;
+    }
+
+    async function refreshInsights() {
+      if (!currentAccountId) return;
+      const grid = document.getElementById("posts-grid");
+      try {
+        const posts = await apiFetch(`/api/posts/${encodeURIComponent(currentAccountId)}?limit=12`);
+        postsById = {};
+        if (!posts.length) {
+          grid.innerHTML = `<div class="col-span-3 text-xs text-slate-500 text-center py-4">No posts fetched yet (connect IG credentials or publish your first post).</div>`;
+        } else {
+          posts.forEach(p => { if (p.id) postsById[p.id] = { id: p.id, permalink: p.permalink || "" }; });
+          grid.innerHTML = posts.map(p => {
+            const thumb = p.thumbnail_url || p.video_thumb_url || p.media_url || FALLBACK_AVATAR;
+            return `
+              <div class="group relative aspect-[9/16] rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
+                <img src="${escapeHtml(thumb)}" class="w-full h-full object-cover" alt="Post" />
+                <div class="absolute inset-x-0 bottom-0 bg-black/75 p-1.5 text-[10px] text-slate-200 flex items-center justify-between">
+                  <span>❤️ ${Number((p.metrics || {}).likes || 0)}</span>
+                  <div class="flex items-center gap-1.5">
+                    <a href="${safeHttpUrl(p.permalink)}" target="_blank" rel="noopener" class="text-purple-300"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+                    <button onclick="openDeleteModalById('${escapeHtml(p.id)}')" class="text-slate-400 hover:text-red-400"><i class="fa-solid fa-eye-slash"></i></button>
+                  </div>
+                </div>
+              </div>`;
+          }).join("");
+        }
+      } catch (e) {
+        grid.innerHTML = `<div class="col-span-3 text-xs text-slate-500 text-center py-4">${escapeHtml(e.message)}</div>`;
+      }
+
+      try {
+        const f = await apiFetch(`/api/followers/${encodeURIComponent(currentAccountId)}?sync=true`);
+        const flist = document.getElementById("followers-list");
+        flist.innerHTML = (f.followers || []).map(item => `
+          <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs">
+            <div>
+              <div class="font-bold text-white">${escapeHtml(item.display_name || item.username)}</div>
+              <div class="text-[10px] text-slate-400">${escapeHtml(item.note || "")}</div>
+            </div>
+            <button onclick="deleteFollowerEntry('${escapeHtml(item.id)}')" class="text-slate-500 hover:text-red-400"><i class="fa-solid fa-xmark"></i></button>
+          </div>`).join("") || `<div class="text-xs text-slate-500">No follower logs yet.</div>`;
+      } catch (e) {}
+    }
+
+    async function addManualFollower() {
+      const inp = document.getElementById("manual-follower-input");
+      if (!inp.value.trim() || !currentAccountId) return;
+      try {
+        await apiFetch(`/api/followers/${encodeURIComponent(currentAccountId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: inp.value.trim() }),
+        });
+        inp.value = "";
+        refreshInsights();
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function deleteFollowerEntry(entryId) {
+      if (!currentAccountId) return;
+      await apiFetch(`/api/followers/${encodeURIComponent(currentAccountId)}/${encodeURIComponent(entryId)}`, { method: "DELETE" });
+      refreshInsights();
+    }
+
+    function openDeleteModalById(postId) {
+      const p = postsById[postId];
+      if (p) openDeleteModal(p);
+    }
+    function openDeleteModal(post) {
+      deleteTargetPost = post;
+      document.getElementById("del-open-ig-link").href = safeHttpUrl(post.permalink);
+      document.getElementById("delete-post-modal").classList.remove("hidden");
+    }
+    function closeDeleteModal() {
+      document.getElementById("delete-post-modal").classList.add("hidden");
+    }
+    async function confirmPostAction(action) {
+      if (!deleteTargetPost || !currentAccountId) return;
+      await apiFetch("/api/posts/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          account_id: currentAccountId,
+          media_id: deleteTargetPost.id,
+          permalink: deleteTargetPost.permalink,
+          action,
+        }),
+      });
+      closeDeleteModal();
+      refreshInsights();
+    }
+
+    // ==================== Account Connect / Edit Modal ====================
+    function setModalProvider(prov) {
+      currentModalProvider = prov;
+      const isGraph = prov === "graph_api";
+      document.getElementById("modal-graph-fields").classList.toggle("hidden", !isGraph);
+      document.getElementById("modal-composio-fields").classList.toggle("hidden", isGraph);
+      document.getElementById("prov-btn-graph").className = `py-2 px-3 rounded-xl border-2 font-bold ${isGraph ? "border-purple-500 bg-purple-950/30 text-white" : "border-slate-700 bg-slate-950 text-slate-300"}`;
+      document.getElementById("prov-btn-composio").className = `py-2 px-3 rounded-xl border-2 font-bold ${!isGraph ? "border-pink-500 bg-pink-950/30 text-white" : "border-slate-700 bg-slate-950 text-slate-300"}`;
+    }
+
+    function openAccountModal(editId = null, defaultProvider = "graph_api") {
+      document.getElementById("acc-modal-msg").classList.add("hidden");
+      document.getElementById("composio-discovered-list").classList.add("hidden");
+      const acc = editId ? accountsData.find(a => a.id === editId) : null;
+      document.getElementById("acc-edit-id").value = acc ? acc.id : "";
+      document.getElementById("acc-modal-title").textContent = acc ? `Edit @${acc.username || acc.name}` : "Connect Instagram Account";
+      document.getElementById("btn-acc-delete").classList.toggle("hidden", !acc);
+
+      setModalProvider(acc ? (acc.provider || "graph_api") : defaultProvider);
+      document.getElementById("acc-access-token").value = "";
+      document.getElementById("acc-ig-user-id").value = acc ? (acc.ig_user_id || "") : "";
+      document.getElementById("acc-graph-base").value = acc ? (acc.graph_api_base || "https://graph.instagram.com/v21.0") : "https://graph.instagram.com/v21.0";
+      document.getElementById("acc-composio-id").value = acc ? (acc.connected_account_id || "") : "";
+      document.getElementById("acc-username").value = acc ? (acc.username || "") : "";
+      document.getElementById("acc-name").value = acc ? (acc.name || "") : "";
+      document.getElementById("acc-niche").value = acc ? (acc.niche || "Creator & Reels") : "Creator & Reels";
+      document.getElementById("acc-badge-color").value = acc ? (acc.badge_color || "purple") : "purple";
+      const modes = acc ? (acc.modes || ["ugc", "clipping"]) : ["ugc", "clipping"];
+      document.getElementById("acc-mode-ugc").checked = modes.includes("ugc");
+      document.getElementById("acc-mode-clipping").checked = modes.includes("clipping");
+      document.getElementById("acc-persona").value = acc ? (acc.persona_description || "") : "";
+      document.getElementById("acc-hashtags").value = acc ? (acc.constant_hashtags || "") : "";
+      document.getElementById("account-modal").classList.remove("hidden");
+    }
+
+    function closeAccountModal() {
+      document.getElementById("account-modal").classList.add("hidden");
+    }
+
+    async function discoverComposioAccounts() {
+      const box = document.getElementById("composio-discovered-list");
+      box.classList.remove("hidden");
+      box.innerHTML = `<span class="text-slate-400">Discovering Composio Instagram accounts...</span>`;
+      try {
+        const res = await apiFetch("/api/composio/discover");
+        const list = res.accounts || [];
+        if (!list.length) {
+          box.innerHTML = `<span class="text-amber-300">No Instagram connected accounts found under your Composio API key / User ID.</span>`;
+          return;
+        }
+        box.innerHTML = list.map(item => `
+          <button type="button" onclick="document.getElementById('acc-composio-id').value='${escapeHtml(item.connected_account_id)}'" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center justify-between">
+            <span class="font-mono text-pink-300">${escapeHtml(item.connected_account_id)}</span>
+            <span class="text-[10px] text-emerald-300">${escapeHtml(item.status)}</span>
+          </button>`).join("");
+      } catch (e) {
+        box.innerHTML = `<span class="text-red-400">${escapeHtml(e.message)}</span>`;
+      }
+    }
+
+    async function saveAccountModal() {
+      const editId = document.getElementById("acc-edit-id").value.trim();
+      const modes = [];
+      if (document.getElementById("acc-mode-ugc").checked) modes.push("ugc");
+      if (document.getElementById("acc-mode-clipping").checked) modes.push("clipping");
+      if (!modes.length) modes.push("ugc", "clipping");
+
+      const payload = {
+        provider: currentModalProvider,
+        ig_user_id: document.getElementById("acc-ig-user-id").value.trim(),
+        graph_api_base: document.getElementById("acc-graph-base").value,
+        connected_account_id: document.getElementById("acc-composio-id").value.trim(),
+        username: document.getElementById("acc-username").value.trim().replace(/^@/, ""),
+        name: document.getElementById("acc-name").value.trim(),
+        niche: document.getElementById("acc-niche").value.trim(),
+        badge_color: document.getElementById("acc-badge-color").value,
+        modes,
+        persona_description: document.getElementById("acc-persona").value.trim(),
+        constant_hashtags: document.getElementById("acc-hashtags").value.trim(),
+      };
+      const tok = document.getElementById("acc-access-token").value.trim();
+      if (tok) payload.access_token = tok;
+
+      const msgBox = document.getElementById("acc-modal-msg");
+      try {
+        let saved;
+        if (editId) {
+          saved = await apiFetch(`/api/accounts/${encodeURIComponent(editId)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+        } else {
+          saved = await apiFetch("/api/accounts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+        }
+        closeAccountModal();
+        await loadAccounts(false);
+        if (saved.account && saved.account.id) selectAccount(saved.account.id);
+        showToast(saved.discovery_warning ? `Account saved (IG check note: ${saved.discovery_warning})` : "Instagram account saved!", true);
+      } catch (e) {
+        msgBox.className = "text-xs rounded-xl p-2.5 border bg-red-950/60 border-red-500/40 text-red-200";
+        msgBox.textContent = e.message;
+        msgBox.classList.remove("hidden");
+      }
+    }
+
+    async function deleteModalAccount() {
+      const editId = document.getElementById("acc-edit-id").value.trim();
+      if (!editId) return;
+      try {
+        await apiFetch(`/api/accounts/${encodeURIComponent(editId)}`, { method: "DELETE" });
+        closeAccountModal();
+        currentAccountId = null;
+        await loadAccounts(false);
+        showToast("Account removed.", true);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    // ==================== Settings Modal ====================
+    async function openSettingsModal() {
+      document.getElementById("settings-modal").classList.remove("hidden");
+      try {
+        const s = await apiFetch("/api/settings");
+        document.getElementById("set-gemini-key").value = "";
+        document.getElementById("set-composio-key").value = "";
+        document.getElementById("set-dashboard-pw").value = "";
+        document.getElementById("set-gemini-status").textContent = s.has_gemini_key ? `Configured (${s.masked_gemini_key})` : "Not configured";
+        document.getElementById("set-composio-status").textContent = s.has_composio_key ? `Configured (${s.masked_composio_key})` : "Not configured";
+        document.getElementById("set-composio-uid").value = s.composio_user_id || "";
+        document.getElementById("set-public-url").value = s.public_base_url || "";
+        document.getElementById("set-gemini-model").value = s.gemini_model || "gemini-2.5-flash";
+
+        const pills = document.getElementById("set-capabilities-pills");
+        pills.innerHTML = Object.entries(runtimeCapabilities || {}).map(([k, ok]) =>
+          `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${ok ? "bg-emerald-950/60 text-emerald-300 border-emerald-500/30" : "bg-slate-900 text-slate-500 border-slate-800"}">${escapeHtml(k)}: ${ok ? "ready" : "off"}</span>`
+        ).join("");
+      } catch (e) {}
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("settings-modal").classList.add("hidden");
+    }
+
+    async function saveSettingsModal() {
+      const payload = {
+        composio_user_id: document.getElementById("set-composio-uid").value.trim(),
+        public_base_url: document.getElementById("set-public-url").value.trim(),
+        gemini_model: document.getElementById("set-gemini-model").value.trim(),
+      };
+      const gk = document.getElementById("set-gemini-key").value.trim();
+      const ck = document.getElementById("set-composio-key").value.trim();
+      const pw = document.getElementById("set-dashboard-pw").value.trim();
+      if (gk) payload.gemini_api_key = gk;
+      if (ck) payload.composio_api_key = ck;
+      if (pw) payload.dashboard_password = pw;
+      try {
+        await apiFetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        closeSettingsModal();
+        await loadHealth();
+        showToast("Settings saved to .env!", true);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", initStudio);
+  </script>
+</body>
+</html>

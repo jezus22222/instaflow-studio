@@ -1,0 +1,19 @@
+# InstaFlow Studio
+> Self-hosted multi-account Instagram UGC Studio & 24/7 Twitch/YouTube/Kick stream auto-clipper. Runs on a 1 vCPU / 1 GB RAM VM with Docker (`lite`) or locally via Python 3.11 + FFmpeg.
+
+## Quick Links
+- Main README & Quickstart: README.md
+- Deterministic AI-Agent Installer Guide: AGENT_SETUP.md
+- Setup CLI (preflight & non-interactive config): scripts/setup.py
+- Privacy & Secret Hygiene Check: scripts/privacy_check.py
+- Docker Compose (`lite` default, `full` optional): docker-compose.yml
+- Environment Template: .env.example
+
+## Architecture
+- `dashboard_app.py`: FastAPI server, optional Basic/API-key auth middleware, UGC upload & generation routes, SupoClip & Watchlist API, Instagram publishing API, serves `index.html`.
+- `account_store.py`: Persistent multi-account store (`data/accounts.json`) + env quickstart bootstrap (`IG_*`, `INSTAGRAM_ACCOUNTS_JSON`).
+- `instagram_client.py`: Unified Direct Meta Graph API v21.0 + Composio v3.1 client + ephemeral/self-hosted `/public-media/{token}` stager.
+- `influencer_pipeline.py`: Gemini UGC image generator, per-account face reference store, FFmpeg 9:16 Photo/Motion Reel compiler, Mixkit audio rotation, optional Playwright/InsightFace (`full` profile).
+- `supoclip_agent.py`: Zero-download-first stream/VOD viral highlight detector, Whisper karaoke captions, PIL hook banners, 9:16 FFmpeg renderer.
+- `watch_agent.py`: 24/7 Twitch/YouTube poller, sub/member-only pre-filter, batch winner selector, per-account 1h/2h/4h anti-spam publish queue.
+- `config.py`: Atomic JSON, `.env` updater, path-traversal guards, Docker cgroup memory/CPU telemetry.

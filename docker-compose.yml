@@ -1,0 +1,46 @@
+services:
+  # Default lightweight profile: runs smoothly on any 1 vCPU / 1 GB RAM VM
+  instaflow:
+    build:
+      context: .
+      target: lite
+    image: instaflow-studio:lite
+    container_name: instaflow-studio
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - DATA_DIR=/app/data
+      - HOST=0.0.0.0
+      - PORT=8000
+      - NO_BROWSER=1
+      - INSTAFLOW_PROFILE=lite
+
+  # Optional full studio profile: adds Playwright Pinterest sourcing & local InsightFace (4+ GB RAM recommended)
+  instaflow-full:
+    profiles: ["full"]
+    build:
+      context: .
+      target: full
+    image: instaflow-studio:full
+    container_name: instaflow-studio-full
+    restart: unless-stopped
+    shm_size: "512m"
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - DATA_DIR=/app/data
+      - HOST=0.0.0.0
+      - PORT=8000
+      - NO_BROWSER=1
+      - INSTAFLOW_PROFILE=full
