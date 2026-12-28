@@ -8,12 +8,24 @@ id_rsa*
 id_ed25519*
 youtube_cookies.txt
 *session*.json
+*cookies*.json
+*cookies*.txt
+whop_creator_session.json
+whop_edge_profile*/
+ext_user_data/
 
 # Persistent runtime data & state
 data/
 deleted_posts.json
 followers_history.json
 used_pins.json
+used_audio_history.json
+used_whop_videos.json
+whop_submissions.json
+whop_agent_config.json
+whop_agent_state.json
+whop_rules_cache.json
+carousel_tray.json
 media_source_map.json
 supoclip_history.json
 watchlist.json
@@ -29,6 +41,7 @@ watchlist_state.json
 *.jpeg
 *.png
 *.webp
+*.pdf
 !assets/*.png
 *.onnx
 *.npz
@@ -39,6 +52,7 @@ extracted_flow/
 flow_downloads/
 supoclip_clips/
 supoclip_workspace/
+whop_clips/
 influencer_reference/
 __pycache__/
 *.pyc
@@ -46,6 +60,9 @@ __pycache__/
 _tmp_*
 temp_*
 preview_*
+edit_bak_*
+carousel_slide_*
+post_*
 scratch/
 venv/
 .venv/

@@ -41,6 +41,9 @@ import influencer_pipeline
 import instagram_client
 import supoclip_agent
 import watch_agent
+import whop_campaign_agent
+import whop_client
+import whop_used_tracker
 
 BASE_DIR = config.BASE_DIR
 MAX_UPLOAD_BYTES = 250 * 1024 * 1024  # 250 MB
@@ -49,6 +52,35 @@ _STATE_LOCK = threading.RLock()
 generation_state_by_account: Dict[str, Dict[str, Any]] = {}
 _POST_MEDIA_URLS: Dict[str, str] = {}
 PIN_METADATA_CACHE: Dict[str, str] = {}
+_ANALYTICS_CACHE: Dict[str, Dict[str, Any]] = {}
+_ANALYTICS_CACHE_TTL_SEC = 300.0
+
+
+def _carousel_tray_file() -> str:
+    return os.path.join(config.get_data_dir(), "carousel_tray.json")
+
+
+def _load_carousel_store() -> Dict[str, List[Dict[str, Any]]]:
+    data = config.load_json_safe(_carousel_tray_file(), default={})
+    if isinstance(data, dict):
+        return {str(k): (v if isinstance(v, list) else []) for k, v in data.items()}
+    return {}
+
+
+def _get_carousel_slides(account_id: str) -> List[Dict[str, Any]]:
+    store = _load_carousel_store()
+    slides = list(store.get(account_id) or [])
+    valid = [s for s in slides if isinstance(s, dict) and s.get("path") and os.path.isfile(s["path"])]
+    if len(valid) != len(slides):
+        store[account_id] = valid
+        config.atomic_save_json(_carousel_tray_file(), store)
+    return valid
+
+
+def _save_carousel_slides(account_id: str, slides: List[Dict[str, Any]]) -> None:
+    store = _load_carousel_store()
+    store[account_id] = slides[:10]
+    config.atomic_save_json(_carousel_tray_file(), store)
 
 
 @asynccontextmanager
@@ -751,11 +783,17 @@ def get_posts(account_id: str, limit: int = 15, include_hidden: bool = False):
 
         def enrich(p: Dict[str, Any]) -> Dict[str, Any]:
             mid = str(p.get("id") or "").strip()
-            metrics = instagram_client.get_media_insights(acc, mid) if mid else {"views": 0, "reach": 0, "likes": 0, "comments": 0, "shares": 0}
+            metrics = instagram_client.get_media_insights(acc, mid) if mid else {"views": 0, "reach": 0, "likes": 0, "comments": 0, "shares": 0, "saved": 0}
             if p.get("like_count") is not None and metrics.get("likes", 0) == 0:
                 metrics["likes"] = int(p.get("like_count") or 0)
             if p.get("comments_count") is not None and metrics.get("comments", 0) == 0:
                 metrics["comments"] = int(p.get("comments_count") or 0)
+            views_n = int(metrics.get("views") or 0)
+            reach_n = int(metrics.get("reach") or 0)
+            denom = reach_n if reach_n > 0 else views_n
+            if denom > 0:
+                eng = int(metrics.get("likes") or 0) + int(metrics.get("comments") or 0) + int(metrics.get("shares") or 0) + int(metrics.get("saved") or 0)
+                metrics["er_pct"] = round((eng / denom) * 100.0, 2)
             out_item = {**p, "metrics": metrics}
             if mid and p.get("media_url"):
                 _POST_MEDIA_URLS[mid] = p["media_url"]
@@ -769,6 +807,205 @@ def get_posts(account_id: str, limit: int = 15, include_hidden: bool = False):
             return list(pool.map(enrich, posts))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)[:220])
+
+
+# ==================== Creator Analytics Engine (30-Day Funnel & Cadence) ====================
+
+def _parse_user_insight_totals(raw: Dict[str, Any]) -> Dict[str, int]:
+    out: Dict[str, int] = {}
+    items = (raw.get("data") or {})
+    if isinstance(items, dict):
+        items = items.get("data") or []
+    if not isinstance(items, list):
+        return out
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        name = str(it.get("name") or "").strip()
+        if not name:
+            continue
+        tv = it.get("total_value")
+        if isinstance(tv, dict) and tv.get("value") is not None:
+            out[name] = int(tv.get("value") or 0)
+        elif isinstance(it.get("values"), list) and it["values"]:
+            out[name] = sum(int(v.get("value") or 0) for v in it["values"] if isinstance(v, dict))
+    return out
+
+
+def _parse_demographic_breakdown(raw: Dict[str, Any]) -> List[Dict[str, Any]]:
+    items = raw.get("data") or []
+    if isinstance(items, dict):
+        items = items.get("data") or []
+    if not isinstance(items, list):
+        return []
+    rows: List[Dict[str, Any]] = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        tv = it.get("total_value") or {}
+        bds = tv.get("breakdowns") or []
+        for bd in bds:
+            if not isinstance(bd, dict):
+                continue
+            for res in (bd.get("results") or []):
+                if not isinstance(res, dict):
+                    continue
+                dims = res.get("dimension_values") or []
+                label = " / ".join(str(d) for d in dims if d) or "Unknown"
+                val = int(res.get("value") or 0)
+                if val > 0:
+                    rows.append({"label": label, "value": val})
+    total = sum(r["value"] for r in rows) or 1
+    rows.sort(key=lambda r: r["value"], reverse=True)
+    for r in rows:
+        r["pct"] = round((r["value"] / total) * 100.0, 1)
+    return rows
+
+
+@app.get("/api/analytics/{account_id}")
+def get_account_analytics(account_id: str, refresh: bool = False):
+    acc = account_store.get_account(account_id, include_secrets=True)
+    if not acc:
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    now_ts = time.time()
+    cached = _ANALYTICS_CACHE.get(acc["id"])
+    if not refresh and cached and (now_ts - cached.get("ts", 0)) < _ANALYTICS_CACHE_TTL_SEC:
+        return cached["payload"]
+
+    until_ts = int(now_ts)
+    since_ts = until_ts - (30 * 86400)
+
+    funnel_raw = instagram_client.get_user_insights(
+        acc,
+        metric="views,reach,profile_views,accounts_engaged,total_interactions",
+        period="day",
+        metric_type="total_value",
+        since=since_ts,
+        until=until_ts,
+    )
+    funnel_vals = _parse_user_insight_totals(funnel_raw)
+
+    follow_type_raw = instagram_client.get_user_insights(
+        acc,
+        metric="reach",
+        period="day",
+        metric_type="total_value",
+        breakdown="follow_type",
+        since=since_ts,
+        until=until_ts,
+    )
+    follow_type_rows = _parse_demographic_breakdown(follow_type_raw)
+    non_follower_pct = None
+    for row in follow_type_rows:
+        if "NON_FOLLOWER" in row["label"].upper():
+            non_follower_pct = row["pct"]
+            break
+
+    recent_posts: List[Dict[str, Any]] = []
+    try:
+        recent_posts = get_posts(acc["id"], limit=20, include_hidden=False)
+    except Exception:
+        recent_posts = []
+
+    views_list: List[float] = []
+    er_list: List[float] = []
+    total_saves = 0
+    total_shares = 0
+    total_likes = 0
+    total_comments = 0
+    by_type: Dict[str, int] = {"VIDEO": 0, "IMAGE": 0, "CAROUSEL_ALBUM": 0}
+    post_timestamps = []
+    posts_last_30d = 0
+
+    from datetime import datetime as _dt, timezone as _tz
+
+    now_dt = _dt.now(_tz.utc)
+    for p in recent_posts:
+        m = p.get("metrics") or {}
+        mt = str(p.get("media_type") or "IMAGE").upper()
+        by_type[mt] = by_type.get(mt, 0) + 1
+        views_list.append(float(m.get("views") or 0))
+        total_saves += int(m.get("saved") or 0)
+        total_shares += int(m.get("shares") or 0)
+        total_likes += int(m.get("likes") or 0)
+        total_comments += int(m.get("comments") or 0)
+        if m.get("er_pct") is not None:
+            er_list.append(float(m["er_pct"]))
+        ts_str = p.get("timestamp")
+        if ts_str:
+            try:
+                dt_obj = _dt.fromisoformat(str(ts_str).replace("Z", "+00:00"))
+                post_timestamps.append(dt_obj)
+                if (now_dt - dt_obj).days <= 30:
+                    posts_last_30d += 1
+            except Exception:
+                pass
+
+    def _median(vals: List[float]) -> Optional[float]:
+        if not vals:
+            return None
+        s = sorted(vals)
+        mid = len(s) // 2
+        return round(s[mid], 2) if len(s) % 2 == 1 else round((s[mid - 1] + s[mid]) / 2.0, 2)
+
+    post_timestamps.sort(reverse=True)
+    days_since_last_post = round((now_dt - post_timestamps[0]).total_seconds() / 86400.0, 1) if post_timestamps else None
+    gap_days = [
+        (post_timestamps[i] - post_timestamps[i + 1]).total_seconds() / 86400.0
+        for i in range(len(post_timestamps) - 1)
+        if (post_timestamps[i] - post_timestamps[i + 1]).total_seconds() >= 0
+    ]
+
+    median_views = _median(views_list)
+    median_gap_days = _median(gap_days)
+    avg_er_pct = round(sum(er_list) / len(er_list), 2) if er_list else 0.0
+
+    health_alerts: List[str] = []
+    if days_since_last_post is not None and days_since_last_post > 5.0:
+        health_alerts.append(f"Posting gap is {days_since_last_post} days. Target a steady 3-5x/week cadence.")
+    if len(recent_posts) >= 5 and total_saves == 0:
+        health_alerts.append("0 saves across recent posts. Try 3-6 slide Carousels to boost saves and swipe re-serves.")
+    if by_type.get("CAROUSEL_ALBUM", 0) == 0 and len(recent_posts) >= 4:
+        health_alerts.append("No Carousels published recently — Carousels often drive 2-3x higher save rates.")
+
+    reach_30d = int(funnel_vals.get("reach") or 0)
+    profile_views_30d = int(funnel_vals.get("profile_views") or 0)
+    pv_rate_pct = round((profile_views_30d / reach_30d) * 100.0, 2) if reach_30d > 0 else 0.0
+
+    payload = {
+        "account_id": acc["id"],
+        "username": acc.get("username") or acc["id"],
+        "window_days": 30,
+        "funnel": {
+            "views": int(funnel_vals.get("views") or sum(views_list)),
+            "reach": reach_30d,
+            "profile_views": profile_views_30d,
+            "profile_visit_rate_pct": pv_rate_pct,
+            "accounts_engaged": int(funnel_vals.get("accounts_engaged") or 0),
+            "total_interactions": int(funnel_vals.get("total_interactions") or (total_likes + total_comments + total_shares + total_saves)),
+            "non_follower_reach_pct": non_follower_pct,
+            "follow_type_breakdown": follow_type_rows,
+        },
+        "ledger": {
+            "posts_sampled": len(recent_posts),
+            "posts_last_30d": posts_last_30d,
+            "median_views": median_views,
+            "total_likes": total_likes,
+            "total_comments": total_comments,
+            "total_saves": total_saves,
+            "total_shares": total_shares,
+            "avg_er_pct": avg_er_pct,
+            "days_since_last_post": days_since_last_post,
+            "median_gap_days": median_gap_days,
+            "media_mix": by_type,
+        },
+        "recommended_window": "Mon / Thu / Fri 12:00-15:00 UTC",
+        "health_alerts": health_alerts,
+        "updated_at": int(now_ts),
+    }
+    _ANALYTICS_CACHE[acc["id"]] = {"ts": now_ts, "payload": payload}
+    return payload
 
 
 # ==================== Followers Tracking Endpoints ====================
@@ -1032,7 +1269,352 @@ def list_ugc_audio_tracks():
             }
             for t in tracks
         ],
+        "recent_history": influencer_pipeline._load_audio_history()[-10:],
     }
+
+
+@app.get("/api/ugc/pin-proxy")
+@app.get("/api/influencer/pin-proxy")
+def proxy_pinterest_image(url: str):
+    """SSRF-safe HTTPS proxy strictly allowlisted to *.pinimg.com preview images."""
+    try:
+        data, ctype = influencer_pipeline.fetch_pinterest_proxy_bytes(url)
+        return Response(content=data, media_type=ctype, headers={"Cache-Control": "public, max-age=3600"})
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Image proxy error: {str(exc)[:140]}")
+
+
+# ==================== Multi-Slide Carousel Studio, Vision QC & Preview Editor ====================
+
+class CarouselAddRequest(BaseModel):
+    account_id: str
+    filename: Optional[str] = None
+    pin_url: Optional[str] = None
+
+
+class CarouselRemoveRequest(BaseModel):
+    account_id: str
+    filename: Optional[str] = None
+    index: Optional[int] = None
+
+
+class CarouselClearRequest(BaseModel):
+    account_id: str
+
+
+class CarouselPropositionsRequest(BaseModel):
+    account_id: Optional[str] = None
+    topic: str = ""
+    slides_per_carousel: int = 4
+    num_propositions: int = 3
+
+
+class QCCheckRequest(BaseModel):
+    account_id: str
+    filename: Optional[str] = None
+
+
+class ModifyPreviewRequest(BaseModel):
+    account_id: str
+    edit_prompt: str
+    filename: Optional[str] = None
+    engine: str = "gemini_flash"
+    include_reference: bool = True
+
+
+class RevertPreviewRequest(BaseModel):
+    account_id: str
+
+
+class PublishCarouselRequest(BaseModel):
+    account_id: str
+    caption: Optional[str] = ""
+    clear_after_publish: bool = True
+
+
+@app.get("/api/ugc/carousel")
+def get_carousel_tray(account_id: str):
+    acc = account_store.get_account(account_id, include_secrets=False)
+    if not acc:
+        raise HTTPException(status_code=404, detail="Account not found")
+    slides = _get_carousel_slides(acc["id"])
+    public_slides = [
+        {
+            "filename": s.get("filename"),
+            "media_type": s.get("media_type", "IMAGE"),
+            "media_url": _make_media_url(s["path"], acc["id"]),
+            "added_at": s.get("added_at"),
+            "qc_report": s.get("qc_report"),
+        }
+        for s in slides
+    ]
+    return {"status": "ok", "account_id": acc["id"], "slides": public_slides, "count": len(public_slides)}
+
+
+@app.post("/api/ugc/carousel/add")
+def add_carousel_slide(req: CarouselAddRequest):
+    acc = account_store.get_account(req.account_id, include_secrets=False)
+    if not acc:
+        raise HTTPException(status_code=404, detail="Account not found")
+    state = get_account_state(acc["id"])
+    src: Optional[str] = None
+    if req.filename:
+        src = _resolve_safe_media_path(req.filename) or config.safe_resolve_under(
+            account_store.get_account_media_dir(acc["id"]), os.path.basename(req.filename.split("?")[0])
+        )
+    if not src or not os.path.isfile(src):
+        cand = state.get("last_media")
+        if cand and os.path.isfile(cand):
+            src = cand
+    if not src or not os.path.isfile(src):
+        raise HTTPException(status_code=400, detail="No valid media available to add to carousel.")
+
+    ext = os.path.splitext(src)[1].lower()
+    if ext not in config.ALLOWED_MEDIA_EXTS:
+        raise HTTPException(status_code=400, detail="Unsupported carousel slide extension.")
+
+    slides = _get_carousel_slides(acc["id"])
+    if len(slides) >= 10:
+        raise HTTPException(status_code=400, detail="Instagram Carousels allow a maximum of 10 slides.")
+
+    media_dir = account_store.get_account_media_dir(acc["id"])
+    slide_name = f"carousel_slide_{int(time.time() * 1000)}{ext}"
+    slide_dest = os.path.join(media_dir, slide_name)
+    shutil.copy2(src, slide_dest)
+
+    m_type = "IMAGE" if ext in config.ALLOWED_IMAGE_EXTS else "VIDEO"
+    entry = {
+        "filename": slide_name,
+        "path": slide_dest,
+        "media_type": m_type,
+        "pin_url": req.pin_url or state.get("source_pin_url") or "",
+        "qc_report": state.get("qc_report"),
+        "added_at": int(time.time()),
+    }
+    slides.append(entry)
+    _save_carousel_slides(acc["id"], slides)
+    state["carousel_count"] = len(slides)
+    return {
+        "status": "added",
+        "count": len(slides),
+        "slides": [
+            {
+                "filename": s["filename"],
+                "media_type": s.get("media_type", "IMAGE"),
+                "media_url": _make_media_url(s["path"], acc["id"]),
+                "added_at": s.get("added_at"),
+                "qc_report": s.get("qc_report"),
+            }
+            for s in slides
+        ],
+    }
+
+
+@app.post("/api/ugc/carousel/remove")
+def remove_carousel_slide(req: CarouselRemoveRequest):
+    acc = account_store.get_account(req.account_id, include_secrets=False)
+    if not acc:
+        raise HTTPException(status_code=404, detail="Account not found")
+    slides = _get_carousel_slides(acc["id"])
+    if req.filename:
+        target = os.path.basename(req.filename.split("?")[0])
+        slides = [s for s in slides if s.get("filename") != target]
+    elif req.index is not None and 0 <= int(req.index) < len(slides):
+        slides.pop(int(req.index))
+    _save_carousel_slides(acc["id"], slides)
+    state = get_account_state(acc["id"])
+    state["carousel_count"] = len(slides)
+    return {
+        "status": "removed",
+        "count": len(slides),
+        "slides": [
+            {
+                "filename": s["filename"],
+                "media_type": s.get("media_type", "IMAGE"),
+                "media_url": _make_media_url(s["path"], acc["id"]),
+                "added_at": s.get("added_at"),
+            }
+            for s in slides
+        ],
+    }
+
+
+@app.post("/api/ugc/carousel/clear")
+def clear_carousel_tray(req: CarouselClearRequest):
+    acc = account_store.get_account(req.account_id, include_secrets=False)
+    if not acc:
+        raise HTTPException(status_code=404, detail="Account not found")
+    _save_carousel_slides(acc["id"], [])
+    get_account_state(acc["id"])["carousel_count"] = 0
+    return {"status": "cleared", "slides": [], "count": 0}
+
+
+@app.post("/api/ugc/carousel/propositions")
+def create_carousel_propositions(req: CarouselPropositionsRequest):
+    acc = account_store.get_account(req.account_id, include_secrets=False) if req.account_id else None
+    props = ai_assistant.generate_carousel_propositions(
+        topic=req.topic,
+        niche=(acc or {}).get("niche") or "",
+        persona_description=(acc or {}).get("persona_description") or "",
+        slides_per_carousel=req.slides_per_carousel,
+        num_propositions=req.num_propositions,
+    )
+    return {"status": "ok", "propositions": props}
+
+
+@app.post("/api/ugc/qc-check")
+@app.post("/api/influencer/qc-check")
+def run_ugc_qc_check(req: QCCheckRequest):
+    acc = account_store.get_account(req.account_id, include_secrets=False)
+    if not acc:
+        raise HTTPException(status_code=404, detail="Account not found")
+    state = get_account_state(acc["id"])
+    target: Optional[str] = None
+    if req.filename:
+        target = _resolve_safe_media_path(req.filename) or config.safe_resolve_under(
+            account_store.get_account_media_dir(acc["id"]), os.path.basename(req.filename.split("?")[0])
+        )
+    if not target or not os.path.isfile(target):
+        cand = state.get("last_media")
+        if cand and os.path.isfile(cand):
+            target = cand
+    if not target or not os.path.isfile(target):
+        raise HTTPException(status_code=400, detail="No rendered preview media found to audit with Vision QC.")
+    ref_image = influencer_pipeline.get_reference_image(acc["id"])
+    report = ai_assistant.run_forensic_vision_qc(target, reference_path=ref_image)
+    report["filename"] = os.path.basename(target)
+    state["qc_report"] = report
+    return {"status": "ok", "qc_report": report}
+
+
+@app.post("/api/ugc/modify-preview")
+def modify_ugc_preview(req: ModifyPreviewRequest):
+    acc = account_store.get_account(req.account_id, include_secrets=False)
+    if not acc:
+        raise HTTPException(status_code=404, detail="Account not found")
+    edit_txt = (req.edit_prompt or "").strip()
+    if not edit_txt:
+        raise HTTPException(status_code=400, detail="Please enter an edit instruction.")
+    state = get_account_state(acc["id"])
+    src: Optional[str] = None
+    if req.filename:
+        src = _resolve_safe_media_path(req.filename) or config.safe_resolve_under(
+            account_store.get_account_media_dir(acc["id"]), os.path.basename(req.filename.split("?")[0])
+        )
+    if not src or not os.path.isfile(src):
+        cand = state.get("last_media")
+        if cand and os.path.isfile(cand):
+            src = cand
+    if not src or not os.path.isfile(src) or os.path.splitext(src)[1].lower() not in config.ALLOWED_IMAGE_EXTS:
+        raise HTTPException(status_code=400, detail="Preview modification requires a current image preview.")
+
+    media_dir = account_store.get_account_media_dir(acc["id"])
+    ts = int(time.time() * 1000)
+    bak_path = os.path.join(media_dir, f"edit_bak_{ts}.jpg")
+    shutil.copy2(src, bak_path)
+
+    out_path = os.path.join(media_dir, f"post_edited_{ts}.jpg")
+    ref_img = influencer_pipeline.get_reference_image(acc["id"]) if req.include_reference else None
+    tier = "pro" if "pro" in (req.engine or "").lower() else "flash"
+    try:
+        influencer_pipeline.modify_ugc_image(
+            source_img_path=src,
+            edit_prompt=edit_txt,
+            ref_img_path=ref_img,
+            model_tier=tier,
+            output_path=out_path,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Preview edit failed: {str(exc)[:220]}")
+
+    history = list(state.get("edit_history") or [])
+    history.append({"backup_path": bak_path, "prev_qc_report": state.get("qc_report"), "ts": ts})
+    state["edit_history"] = history[-6:]
+    state["edit_history_count"] = len(state["edit_history"])
+    state["last_media"] = out_path
+    state["media_type"] = "IMAGE"
+    state["media_url"] = _make_media_url(out_path, acc["id"])
+    state["qc_report"] = None
+    return {
+        "status": "completed",
+        "media_type": "IMAGE",
+        "media_url": state["media_url"],
+        "filename": os.path.basename(out_path),
+        "edit_history_count": state["edit_history_count"],
+    }
+
+
+@app.post("/api/ugc/revert-preview")
+def revert_ugc_preview(req: RevertPreviewRequest):
+    acc = account_store.get_account(req.account_id, include_secrets=False)
+    if not acc:
+        raise HTTPException(status_code=404, detail="Account not found")
+    state = get_account_state(acc["id"])
+    history = list(state.get("edit_history") or [])
+    if not history:
+        raise HTTPException(status_code=400, detail="No previous preview edit to undo.")
+    snap = history.pop()
+    state["edit_history"] = history
+    state["edit_history_count"] = len(history)
+    bak_path = snap.get("backup_path")
+    if not bak_path or not os.path.isfile(bak_path):
+        raise HTTPException(status_code=404, detail="Previous preview backup file is no longer available.")
+    state["last_media"] = bak_path
+    state["media_type"] = "IMAGE"
+    state["media_url"] = _make_media_url(bak_path, acc["id"])
+    state["qc_report"] = snap.get("prev_qc_report")
+    return {
+        "status": "reverted",
+        "media_type": "IMAGE",
+        "media_url": state["media_url"],
+        "filename": os.path.basename(bak_path),
+        "edit_history_count": state["edit_history_count"],
+    }
+
+
+@app.post("/api/pipeline/publish-carousel")
+def publish_carousel_post(req: PublishCarouselRequest):
+    acc = account_store.get_account(req.account_id, include_secrets=True)
+    if not acc:
+        raise HTTPException(status_code=404, detail="Account not found.")
+    slides = _get_carousel_slides(acc["id"])
+    if len(slides) < 2:
+        raise HTTPException(status_code=400, detail="Add at least 2 slides to the Carousel tray before publishing.")
+
+    staged_items: List[Dict[str, str]] = []
+    try:
+        for sl in slides:
+            is_vid = sl.get("media_type") == "VIDEO"
+            pub_url = instagram_client.stage_media_public_url(sl["path"], is_video=is_vid)
+            staged_items.append({"url": pub_url, "media_type": "VIDEO" if is_vid else "IMAGE"})
+
+        cap_txt = (req.caption or "").strip()
+        if acc.get("constant_hashtags"):
+            cap_txt = watch_agent.apply_constant_hashtags_to_caption(cap_txt, acc["constant_hashtags"])
+
+        pub_res = instagram_client.publish_carousel(account=acc, media_items=staged_items, caption=cap_txt)
+        for sl in slides:
+            if sl.get("pin_url"):
+                influencer_pipeline.mark_pin_as_posted(sl["pin_url"], acc["id"])
+        if req.clear_after_publish:
+            _save_carousel_slides(acc["id"], [])
+            get_account_state(acc["id"])["carousel_count"] = 0
+
+        return {
+            "status": "published",
+            "id": pub_res["published_id"],
+            "account": acc.get("username") or acc["id"],
+            "account_id": acc["id"],
+            "media_type": "CAROUSEL_ALBUM",
+            "slide_count": pub_res["slide_count"],
+            "permalink": pub_res["permalink"],
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)[:250])
 
 
 # ==================== UGC Creation & AI Generation Endpoints ====================
@@ -1291,6 +1873,8 @@ def start_ugc_generation(req: UGCGenerateRequest, background_tasks: BackgroundTa
 class AICaptionRequest(BaseModel):
     account_id: str
     prompt: Optional[str] = ""
+    filename: Optional[str] = None
+    use_vision: bool = True
 
 
 @app.get("/api/ai/idea")
@@ -1310,13 +1894,28 @@ def ai_caption(req: AICaptionRequest):
     acc = account_store.get_account(req.account_id, include_secrets=False)
     if not acc:
         raise HTTPException(status_code=404, detail="Account not found")
-    caption = ai_assistant.generate_caption(
+    img_path: Optional[str] = None
+    if req.use_vision:
+        if req.filename:
+            img_path = _resolve_safe_media_path(req.filename) or config.safe_resolve_under(
+                account_store.get_account_media_dir(acc["id"]), os.path.basename(req.filename.split("?")[0])
+            )
+        if not img_path or not os.path.isfile(img_path):
+            cand = get_account_state(acc["id"]).get("last_media")
+            if cand and os.path.isfile(cand):
+                img_path = cand
+    res = ai_assistant.generate_caption_with_meta(
         prompt=req.prompt or "",
         username=acc.get("username") or "",
         niche=acc.get("niche") or "",
         constant_hashtags=acc.get("constant_hashtags") or "",
+        image_path=img_path,
     )
-    return {"caption": caption}
+    return {
+        "caption": res["caption"],
+        "vision_grounded": bool(res.get("vision_grounded")),
+        "validation": res.get("validation") or {},
+    }
 
 
 @app.get("/api/pipeline/status")
@@ -1880,6 +2479,149 @@ def save_youtube_cookies(req: YouTubeCookiesRequest):
     with open(ck_path, "w", encoding="utf-8") as f:
         f.write(txt + "\n")
     return {"status": "saved"}
+
+
+# ================= Whop Content Rewards Autopilot & Bounty Hunter Endpoints =================
+
+class WhopImportCookiesRequest(BaseModel):
+    cookies_text: str
+
+
+class WhopConfigUpdateRequest(BaseModel):
+    autopilot_enabled: Optional[bool] = None
+    target_account_id: Optional[str] = None
+    account_followers: Optional[int] = None
+    min_cpm_usd: Optional[float] = None
+    max_budget_spent_pct: Optional[float] = None
+    allow_pool_campaigns: Optional[bool] = None
+    allow_application_campaigns: Optional[bool] = None
+    live_watch_seconds: Optional[int] = None
+    clip_batch_size: Optional[int] = None
+    clip_duration: Optional[int] = None
+    layout: Optional[str] = None
+    extra_hashtags: Optional[str] = None
+
+
+class WhopClipNowRequest(BaseModel):
+    campaign_id: Optional[str] = None
+
+
+class WhopManualSubmitRequest(BaseModel):
+    campaign_id: str
+    post_url: str
+    campaign_title: Optional[str] = ""
+    payout_rate: Optional[float] = 0.0
+
+
+@app.get("/api/whop/auth/status")
+def whop_auth_status(verify: bool = False):
+    whop_client.whop_client._load_session()
+    if verify:
+        return whop_client.whop_client.verify_session(auto_refresh=True)
+    return whop_client.whop_client.get_cookie_expiry_info()
+
+
+@app.post("/api/whop/auth/import-cookies")
+def whop_auth_import_cookies(req: WhopImportCookiesRequest):
+    res = whop_client.whop_client.import_cookies_text(req.cookies_text)
+    if not res.get("connected"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Could not verify imported Whop cookies.")
+    return res
+
+
+@app.post("/api/whop/auth/refresh")
+def whop_auth_refresh():
+    return whop_client.whop_client.verify_session(auto_refresh=True)
+
+
+@app.post("/api/whop/auth/disconnect")
+def whop_auth_disconnect():
+    return whop_client.whop_client.disconnect()
+
+
+@app.get("/api/whop/status")
+def whop_status(verify_session: bool = False):
+    snap = whop_campaign_agent.get_status_snapshot(include_session_verify=verify_session)
+    snap["used_videos_count"] = len(whop_used_tracker.whop_used_tracker.get_used_videos())
+    return snap
+
+
+@app.post("/api/whop/campaigns/refresh")
+def whop_refresh_campaigns(background_tasks: BackgroundTasks, background: bool = False):
+    if background:
+        background_tasks.add_task(whop_campaign_agent.refresh_and_audit_campaigns, True, True)
+        return {"status": "started"}
+    return whop_campaign_agent.refresh_and_audit_campaigns(fetch_briefs=True, use_gemini=True)
+
+
+@app.get("/api/whop/campaigns/{campaign_id}")
+def whop_campaign_detail(campaign_id: str):
+    st = whop_campaign_agent.load_state()
+    camp = next((c for c in (st.get("campaigns") or []) if c.get("id") == campaign_id), None)
+    if not camp:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    return {"status": "ok", "campaign": camp}
+
+
+@app.post("/api/whop/campaigns/{campaign_id}/activate")
+def whop_activate_campaign(campaign_id: str):
+    res = whop_campaign_agent.activate_campaign(campaign_id, pin=True)
+    if res.get("status") != "ok":
+        raise HTTPException(status_code=400, detail=res.get("error") or "Could not activate campaign")
+    return res
+
+
+@app.post("/api/whop/campaigns/next")
+def whop_next_campaign():
+    return whop_campaign_agent.switch_to_next_campaign()
+
+
+@app.post("/api/whop/campaigns/{campaign_id}/blacklist")
+def whop_blacklist_campaign(campaign_id: str):
+    return whop_campaign_agent.toggle_blacklist(campaign_id)
+
+
+@app.post("/api/whop/campaigns/clip-now")
+def whop_clip_now(req: WhopClipNowRequest, background_tasks: BackgroundTasks):
+    background_tasks.add_task(
+        whop_campaign_agent.run_whop_autopilot_cycle,
+        force_now=True,
+        target_campaign_id=req.campaign_id,
+    )
+    return {"status": "started", "campaign_id": req.campaign_id}
+
+
+@app.post("/api/whop/config")
+def whop_update_config(req: WhopConfigUpdateRequest):
+    cfg = whop_campaign_agent.load_config()
+    patch = req.model_dump(exclude_none=True)
+    cfg.update(patch)
+    saved = whop_campaign_agent.save_config(cfg)
+    return {"status": "ok", "config": saved}
+
+
+@app.get("/api/whop/submissions")
+def whop_list_submissions():
+    subs = whop_client.whop_client.get_submissions()
+    st = whop_campaign_agent.load_state()
+    return {
+        "status": "ok",
+        "submissions": subs[:50],
+        "pending_retries": st.get("pending_submission_retries") or [],
+    }
+
+
+@app.post("/api/whop/submissions/submit")
+def whop_manual_submit(req: WhopManualSubmitRequest):
+    res = whop_client.whop_client.submit_clip(
+        campaign_id=req.campaign_id,
+        post_url=req.post_url,
+        campaign_title=req.campaign_title or "",
+        payout_rate=float(req.payout_rate or 0.0),
+    )
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Whop clip submission failed")
+    return res
 
 
 @app.get("/", response_class=HTMLResponse)

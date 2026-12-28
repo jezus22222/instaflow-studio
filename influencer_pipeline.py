@@ -681,9 +681,139 @@ def generate_ugc_image(
     raise RuntimeError(f"AI UGC image generation failed: {last_err}")
 
 
+def modify_ugc_image(
+    source_img_path: str,
+    edit_prompt: str,
+    ref_img_path: Optional[str] = None,
+    model_tier: str = "flash",
+    output_path: Optional[str] = None,
+) -> str:
+    """
+    Edits an existing UGC preview image in-place using Gemini multimodal image editing
+    while preserving subject identity and composition.
+    """
+    if not source_img_path or not os.path.isfile(source_img_path):
+        raise FileNotFoundError("Source preview image does not exist.")
+    clean_edit = (edit_prompt or "").strip()
+    if not clean_edit:
+        raise ValueError("Edit prompt is required.")
+    api_key = get_gemini_api_key()
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is not configured. Add it in Settings to edit images with AI.")
+
+    from google import genai
+    from google.genai import types
+
+    if output_path is None:
+        output_path = os.path.join(config.get_data_dir(), "media", f"edited_{int(time.time())}.jpg")
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+
+    client = genai.Client(api_key=api_key)
+    models_to_try = (
+        ["gemini-3-pro-image-preview", "gemini-2.5-flash-image"]
+        if str(model_tier).lower() == "pro"
+        else ["gemini-2.5-flash-image", "gemini-3-pro-image-preview"]
+    )
+
+    contents: List[Any] = [Image.open(source_img_path).convert("RGB")]
+    ref_note = ""
+    if ref_img_path and os.path.isfile(ref_img_path):
+        contents.append(Image.open(ref_img_path).convert("RGB"))
+        ref_note = " Keep the exact facial identity from the second reference photo."
+
+    contents.append(
+        f"Edit ONLY what is requested in the first image while keeping pose, framing, lighting realism, "
+        f"and natural camera texture intact.{ref_note} Requested change: {clean_edit}. "
+        "No watermarks, no text overlays, photorealistic photography."
+    )
+
+    last_err: Optional[Exception] = None
+    for model_name in models_to_try:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=types.GenerateContentConfig(response_modalities=["IMAGE", "TEXT"]),
+            )
+            if response.candidates and response.candidates[0].content and response.candidates[0].content.parts:
+                for part in response.candidates[0].content.parts:
+                    if hasattr(part, "inline_data") and part.inline_data and part.inline_data.data:
+                        tmp_raw = f"{output_path}.raw"
+                        with open(tmp_raw, "wb") as f:
+                            f.write(part.inline_data.data)
+                        with Image.open(tmp_raw) as im:
+                            im.convert("RGB").save(output_path, format="JPEG", quality=93)
+                        if os.path.isfile(tmp_raw):
+                            os.remove(tmp_raw)
+                        return output_path
+            raise RuntimeError(f"Model {model_name} returned no edited image.")
+        except Exception as exc:
+            last_err = exc
+            continue
+    raise RuntimeError(f"AI preview edit failed: {last_err}")
+
+
+def fetch_pinterest_proxy_bytes(url: str, max_bytes: int = 10 * 1024 * 1024) -> Tuple[bytes, str]:
+    """
+    SSRF-guarded image proxy strictly allowlisted to HTTPS *.pinimg.com hosts
+    for reliable Pinterest preview thumbnails inside the studio UI.
+    """
+    from urllib.parse import urlparse
+
+    raw = (url or "").strip()
+    parsed = urlparse(raw)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or not (host == "pinimg.com" or host.endswith(".pinimg.com")):
+        raise ValueError("Proxy URL must be an HTTPS *.pinimg.com asset.")
+    r = requests.get(
+        raw,
+        headers={"User-Agent": "Mozilla/5.0 Chrome/131.0", "Referer": "https://www.pinterest.com/"},
+        timeout=12,
+        stream=True,
+    )
+    r.raise_for_status()
+    chunks: List[bytes] = []
+    total = 0
+    for chunk in r.iter_content(chunk_size=65536):
+        if not chunk:
+            continue
+        total += len(chunk)
+        if total > max_bytes:
+            raise ValueError("Proxied image exceeds 10 MB limit.")
+        chunks.append(chunk)
+    ctype = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip().lower()
+    if not ctype.startswith("image/"):
+        ctype = "image/jpeg"
+    return b"".join(chunks), ctype
+
+
 # ==================== Audio Library & FFmpeg 9:16 Compilation ====================
 
 _RECENT_AUDIO_HISTORY: List[str] = []
+
+
+def _audio_history_file() -> str:
+    return os.path.join(config.get_data_dir(), "used_audio_history.json")
+
+
+def _load_audio_history() -> List[str]:
+    data = config.load_json_safe(_audio_history_file(), default=[])
+    if isinstance(data, list):
+        return [str(x) for x in data if isinstance(x, str)]
+    return list(_RECENT_AUDIO_HISTORY)
+
+
+def _record_audio_used(filename: str) -> None:
+    base = os.path.basename(filename)
+    _RECENT_AUDIO_HISTORY.append(base)
+    if len(_RECENT_AUDIO_HISTORY) > 24:
+        del _RECENT_AUDIO_HISTORY[:-12]
+    hist = _load_audio_history()
+    hist.append(base)
+    try:
+        config.atomic_save_json(_audio_history_file(), hist[-30:])
+    except Exception:
+        pass
 
 
 def list_audio_library() -> List[Dict[str, Any]]:
@@ -721,14 +851,15 @@ def get_random_audio() -> Optional[str]:
     if not audios:
         return None
     if len(audios) == 1:
+        _record_audio_used(audios[0])
         return audios[0]
     avoid_n = min(3, len(audios) - 1)
-    recent = set(_RECENT_AUDIO_HISTORY[-avoid_n:]) if avoid_n > 0 else set()
-    pool = [a for a in audios if a not in recent] or audios
+    persisted = _load_audio_history()
+    combined = persisted[-avoid_n:] + _RECENT_AUDIO_HISTORY[-avoid_n:]
+    recent = set(combined[-avoid_n:]) if avoid_n > 0 else set()
+    pool = [a for a in audios if os.path.basename(a) not in recent] or audios
     chosen = random.choice(pool)
-    _RECENT_AUDIO_HISTORY.append(chosen)
-    if len(_RECENT_AUDIO_HISTORY) > 16:
-        del _RECENT_AUDIO_HISTORY[:-8]
+    _record_audio_used(chosen)
     return chosen
 
 

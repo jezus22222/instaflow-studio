@@ -1,8 +1,10 @@
-# InstaFlow Studio
-> Self-hosted multi-account Instagram UGC Studio & 24/7 Twitch/YouTube/Kick stream auto-clipper. Runs on a 1 vCPU / 1 GB RAM VM with Docker (`lite`) or locally via Python 3.11 + FFmpeg.
+# InstaFlow Studio v2.0
+> Self-hosted multi-account Instagram automation OS: AI UGC & Multi-Slide Carousels, Gemini Vision Forensic QC, 24/7 Twitch/YouTube/Kick/MP4 Stream Auto-Clipper, Whop Content Rewards Autopilot, and 30-Day Creator Analytics. Runs on a 1 vCPU / 1 GB RAM VM with Docker (`lite`) or locally via Python 3.11 + FFmpeg.
 
 ## Quick Links
 - Main README & Quickstart: README.md
+- Release Notes: CHANGELOG.md
+- Security Policy: SECURITY.md
 - Deterministic AI-Agent Installer Guide: AGENT_SETUP.md
 - Setup CLI (preflight & non-interactive config): scripts/setup.py
 - Privacy & Secret Hygiene Check: scripts/privacy_check.py
@@ -10,10 +12,12 @@
 - Environment Template: .env.example
 
 ## Architecture
-- `dashboard_app.py`: FastAPI server, optional Basic/API-key auth middleware, UGC upload & generation routes, SupoClip & Watchlist API, Instagram publishing API, serves `index.html`.
+- `dashboard_app.py`: FastAPI server, optional Basic/API-key auth middleware, UGC/Carousel/Vision-QC/Preview-Editor routes, 30-Day Analytics, SupoClip & Watchlist API, Whop Bounty API, Instagram publisher, serves `index.html`.
 - `account_store.py`: Persistent multi-account store (`data/accounts.json`) + env quickstart bootstrap (`IG_*`, `INSTAGRAM_ACCOUNTS_JSON`).
-- `instagram_client.py`: Unified Direct Meta Graph API v21.0 + Composio v3.1 client + ephemeral/self-hosted `/public-media/{token}` stager.
-- `influencer_pipeline.py`: Gemini UGC image generator, per-account face reference store, FFmpeg 9:16 Photo/Motion Reel compiler, Mixkit audio rotation, optional Playwright/InsightFace (`full` profile).
-- `supoclip_agent.py`: Zero-download-first stream/VOD viral highlight detector, Whisper karaoke captions, PIL hook banners, 9:16 FFmpeg renderer.
-- `watch_agent.py`: 24/7 Twitch/YouTube poller, sub/member-only pre-filter, batch winner selector, per-account 1h/2h/4h anti-spam publish queue.
+- `instagram_client.py`: Unified Direct Meta Graph API v21.0 + Composio v3.1 client (Reels, Photos, Multi-Slide Carousels, Account/Media Insights) + `/public-media/{token}` stager.
+- `ai_assistant.py`: Gemini Vision Forensic QC (5-point artifact auditor), vision-grounded anti-slop captions, hashtag validator, and cohesive Carousel storyline planner.
+- `influencer_pipeline.py`: Gemini UGC generator & natural-language preview editor, per-account face reference store, FFmpeg 9:16 Photo/Motion Reel compiler, persisted non-repeating Mixkit audio rotation, SSRF-safe Pinterest thumbnail proxy, optional Playwright/InsightFace (`full`).
+- `supoclip_agent.py`: Zero-download-first stream/VOD/Direct-MP4 viral highlight detector, `?t=` timestamp offset parser, Whisper karaoke captions, PIL hook banners, 9:16 FFmpeg renderer.
+- `watch_agent.py`: 24/7 Twitch/YouTube poller, sub/member-only pre-filter, batch winner selector, per-account 1h/2h/4h anti-spam publish queue, post-publish Whop auto-submit hook.
+- `whop_client.py` / `whop_campaign_agent.py` / `whop_used_tracker.py`: Whop Content Rewards session manager, compliance auditor, timestamp-aware VOD dedup tracker, and auto-submit retry queue (`DATA_DIR/whop/`).
 - `config.py`: Atomic JSON, `.env` updater, path-traversal guards, Docker cgroup memory/CPU telemetry.

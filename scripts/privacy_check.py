@@ -32,12 +32,21 @@ SKIP_DIRS = {
     "supoclip_clips",
     "supoclip_workspace",
     "influencer_reference",
+    "whop_edge_profile",
+    "ext_user_data",
 }
 
 FORBIDDEN_FILENAMES = {
     ".env",
     "youtube_cookies.txt",
     "whop_creator_session.json",
+    "whop_submissions.json",
+    "whop_agent_config.json",
+    "whop_agent_state.json",
+    "whop_rules_cache.json",
+    "used_whop_videos.json",
+    "used_audio_history.json",
+    "carousel_tray.json",
     "accounts.json",
     "watchlist.json",
     "watchlist_state.json",
@@ -48,7 +57,7 @@ FORBIDDEN_FILENAMES = {
     "media_source_map.json",
 }
 
-FORBIDDEN_EXTENSIONS = {".pem", ".key", ".p12", ".pfx", ".onnx", ".pkl", ".npz"}
+FORBIDDEN_EXTENSIONS = {".pem", ".key", ".p12", ".pfx", ".onnx", ".pkl", ".npz", ".mp4", ".mov", ".mkv", ".webm", ".jpg", ".jpeg", ".webp", ".pdf"}
 
 SECRET_REGEXES: List[Tuple[str, re.Pattern[str]]] = [
     ("Google API Key", re.compile(r"AIza[0-9A-Za-z\-_]{35}")),

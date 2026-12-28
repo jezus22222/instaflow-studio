@@ -181,11 +181,15 @@
           <div class="flex items-center gap-2">
             <button id="mode-tab-ugc" onclick="setStudioMode('ugc')" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition bg-pink-600 text-white shadow-md shadow-pink-600/20">
               <i class="fa-solid fa-wand-magic-sparkles"></i>
-              <span>UGC Posting Studio</span>
+              <span>UGC &amp; Carousels</span>
             </button>
             <button id="mode-tab-clipping" onclick="setStudioMode('clipping')" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition bg-slate-800 text-slate-300 hover:text-white">
               <i class="fa-solid fa-scissors"></i>
-              <span>24/7 Stream &amp; Video Clipper</span>
+              <span>24/7 Stream Clipper</span>
+            </button>
+            <button id="mode-tab-whop" onclick="setStudioMode('whop')" class="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition bg-slate-800 text-slate-300 hover:text-white">
+              <i class="fa-solid fa-coins"></i>
+              <span>Whop Bounties</span>
             </button>
           </div>
           <span class="text-[11px] text-slate-400">Switch modes anytime — both publish cleanly to the active Instagram account.</span>
@@ -351,6 +355,55 @@
                 <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
                   <div id="ugc-progress-bar" class="bg-gradient-to-r from-pink-500 to-purple-500 h-full w-0 transition-all duration-300"></div>
                 </div>
+              </div>
+            </div>
+
+            <!-- Card 3: Vision QC Gate & Interactive AI Preview Editor -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-800/80 pb-3 flex-wrap gap-2">
+                <div class="flex items-center gap-2.5">
+                  <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+                  <div>
+                    <h3 class="font-bold text-sm">Forensic Vision QC &amp; AI Preview Editor</h3>
+                    <p class="text-[11px] text-slate-400">5-point Gemini Vision audit + natural-language in-place edits with 1-click undo</p>
+                  </div>
+                </div>
+                <button onclick="runVisionQC()" id="btn-run-qc" class="text-xs bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition">
+                  <i class="fa-solid fa-magnifying-glass-chart"></i><span>Run Vision QC</span>
+                </button>
+              </div>
+              <div id="vision-qc-result" class="hidden rounded-xl p-3 text-xs border bg-slate-950 border-slate-800 space-y-1.5"></div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="modify-preview-input" type="text" placeholder="Edit current preview (e.g. 'warmer golden hour light', 'change jacket to cream linen')..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-500" />
+                <button onclick="modifyCurrentPreview()" id="btn-modify-preview" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shrink-0 transition">Apply AI Edit</button>
+                <button onclick="revertCurrentPreview()" id="btn-revert-preview" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold shrink-0 transition" title="Undo last edit">
+                  <i class="fa-solid fa-rotate-left"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Card 4: Multi-Slide Carousel Builder -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-800/80 pb-3 flex-wrap gap-2">
+                <div class="flex items-center gap-2.5">
+                  <i class="fa-solid fa-images text-sky-400"></i>
+                  <div>
+                    <h3 class="font-bold text-sm">Multi-Slide Carousel Studio <span id="carousel-count-badge" class="ml-1 px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px]">0 / 10</span></h3>
+                    <p class="text-[11px] text-slate-400">Collect 2–10 slides and publish native Instagram Carousels via Graph API / Composio</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="generateCarouselIdeas()" id="btn-carousel-ideas" class="text-xs bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 px-3 py-1.5 rounded-xl font-semibold">AI Story Ideas</button>
+                  <button onclick="addCurrentToCarousel()" class="text-xs bg-pink-600 hover:bg-pink-500 text-white px-3 py-1.5 rounded-xl font-bold">+ Add Current Preview</button>
+                </div>
+              </div>
+              <div id="carousel-ideas-box" class="hidden space-y-2"></div>
+              <div id="carousel-tray-grid" class="grid grid-cols-4 sm:grid-cols-5 gap-2"></div>
+              <div class="flex items-center justify-between pt-1">
+                <button onclick="clearCarouselTray()" class="text-xs text-slate-400 hover:text-red-300">Clear Tray</button>
+                <button onclick="publishCarouselNow()" id="btn-publish-carousel" class="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-purple-600 hover:from-sky-500 hover:to-purple-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                  <i class="fa-solid fa-layer-group"></i><span>Publish Carousel</span>
+                </button>
               </div>
             </div>
 
@@ -564,6 +617,61 @@
 
           </div>
 
+          <!-- ================= WHOP CONTENT REWARDS PANEL ================= -->
+          <div id="whop-panel" class="hidden space-y-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-800/80 pb-4 flex-wrap gap-2">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center border border-amber-500/20">
+                    <i class="fa-solid fa-coins"></i>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-base">Whop Content Rewards Autopilot</h3>
+                    <p class="text-xs text-slate-400">Discover, audit, clip, and auto-submit Reels to verified paid clipping campaigns</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="whop-session-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700">Disconnected</span>
+                  <button onclick="refreshWhopCampaigns()" id="btn-whop-refresh" class="text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 px-3 py-1.5 rounded-xl font-bold">Refresh &amp; Audit</button>
+                </div>
+              </div>
+
+              <details class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs">
+                <summary class="cursor-pointer font-semibold text-slate-300">Connect Whop Session (Import Cookies JSON / Header)</summary>
+                <div class="mt-3 space-y-2">
+                  <textarea id="whop-cookies-input" rows="3" placeholder="Paste exported Content Rewards cookies (JSON array, Netscape format, or Cookie header)..." class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs font-mono text-slate-200"></textarea>
+                  <div class="flex items-center justify-between">
+                    <button onclick="disconnectWhop()" class="text-xs text-red-400 hover:text-red-300">Disconnect</button>
+                    <button onclick="importWhopCookies()" class="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold">Connect Session</button>
+                  </div>
+                </div>
+              </details>
+
+              <div class="grid grid-cols-3 gap-3 text-center">
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                  <div id="whop-stat-qualified" class="text-lg font-extrabold text-emerald-400">0</div>
+                  <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Qualified</div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                  <div id="whop-stat-used" class="text-lg font-extrabold text-sky-400">0</div>
+                  <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Deduped Clips</div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                  <div id="whop-stat-subs" class="text-lg font-extrabold text-amber-400">0</div>
+                  <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Submissions</div>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Qualified Campaigns</h4>
+                  <button onclick="triggerWhopClipNow()" class="text-xs bg-gradient-to-r from-amber-600 to-pink-600 hover:from-amber-500 hover:to-pink-500 text-white px-3 py-1 rounded-lg font-bold">Clip Active Now</button>
+                </div>
+                <div id="whop-campaigns-list" class="space-y-2 max-h-80 overflow-y-auto"></div>
+              </div>
+            </div>
+          </div>
+
           <!-- ================= SHARED CAPTION & PUBLISH CARD ================= -->
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
@@ -620,15 +728,20 @@
           <!-- Insights & Followers Card -->
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div class="flex gap-2">
-                <button id="insights-tab-posts" onclick="switchInsightsTab('posts')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white">Recent Posts</button>
-                <button id="insights-tab-followers" onclick="switchInsightsTab('followers')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">Followers Log</button>
+              <div class="flex gap-1.5">
+                <button id="insights-tab-posts" onclick="switchInsightsTab('posts')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white">Posts</button>
+                <button id="insights-tab-analytics" onclick="switchInsightsTab('analytics')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">30d Analytics</button>
+                <button id="insights-tab-followers" onclick="switchInsightsTab('followers')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">Followers</button>
               </div>
               <button onclick="refreshInsights()" class="text-xs text-slate-400 hover:text-white"><i class="fa-solid fa-rotate"></i></button>
             </div>
 
             <div id="insights-posts-panel" class="space-y-3">
               <div id="posts-grid" class="grid grid-cols-3 gap-2"></div>
+            </div>
+
+            <div id="insights-analytics-panel" class="hidden space-y-3">
+              <div id="analytics-body" class="text-xs text-slate-400">Click refresh to load 30-day funnel &amp; retention analytics.</div>
             </div>
 
             <div id="insights-followers-panel" class="hidden space-y-3">
@@ -1034,17 +1147,27 @@
     function setStudioMode(mode) {
       currentStudioMode = mode;
       const isUgc = mode === "ugc";
+      const isClip = mode === "clipping";
+      const isWhop = mode === "whop";
       document.getElementById("ugc-panel").classList.toggle("hidden", !isUgc);
-      document.getElementById("clipping-panel").classList.toggle("hidden", isUgc);
+      document.getElementById("clipping-panel").classList.toggle("hidden", !isClip);
+      document.getElementById("whop-panel").classList.toggle("hidden", !isWhop);
       document.getElementById("mode-tab-ugc").className = `px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
         isUgc ? "bg-pink-600 text-white shadow-md shadow-pink-600/20" : "bg-slate-800 text-slate-300 hover:text-white"
       }`;
       document.getElementById("mode-tab-clipping").className = `px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
-        !isUgc ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20" : "bg-slate-800 text-slate-300 hover:text-white"
+        isClip ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20" : "bg-slate-800 text-slate-300 hover:text-white"
       }`;
-      if (!isUgc) {
+      document.getElementById("mode-tab-whop").className = `px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+        isWhop ? "bg-amber-600 text-white shadow-md shadow-amber-600/20" : "bg-slate-800 text-slate-300 hover:text-white"
+      }`;
+      if (isUgc) {
+        loadCarouselTray();
+      } else if (isClip) {
         loadWatchlist(false);
         loadSupoClips();
+      } else if (isWhop) {
+        loadWhopStatus();
       }
     }
 
@@ -1684,10 +1807,11 @@
         const res = await apiFetch("/api/ai/caption", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ account_id: currentAccountId, prompt }),
+          body: JSON.stringify({ account_id: currentAccountId, prompt, use_vision: true }),
         });
         document.getElementById("caption-input").value = res.caption || "";
         updateCaptionCount();
+        showToast(res.vision_grounded ? "Vision-grounded AI caption ready!" : "AI caption & clean niche hashtags ready!", true);
       } catch (e) {
         showToast(e.message, false);
       }
@@ -1751,10 +1875,52 @@
     // ==================== Insights & Followers ====================
     function switchInsightsTab(tab) {
       const isPosts = tab === "posts";
+      const isAnalytics = tab === "analytics";
+      const isFollowers = tab === "followers";
       document.getElementById("insights-posts-panel").classList.toggle("hidden", !isPosts);
-      document.getElementById("insights-followers-panel").classList.toggle("hidden", isPosts);
-      document.getElementById("insights-tab-posts").className = `px-3 py-1.5 rounded-lg text-xs font-bold ${isPosts ? "bg-purple-600 text-white" : "bg-slate-800 text-slate-300"}`;
-      document.getElementById("insights-tab-followers").className = `px-3 py-1.5 rounded-lg text-xs font-bold ${!isPosts ? "bg-purple-600 text-white" : "bg-slate-800 text-slate-300"}`;
+      document.getElementById("insights-analytics-panel").classList.toggle("hidden", !isAnalytics);
+      document.getElementById("insights-followers-panel").classList.toggle("hidden", !isFollowers);
+      document.getElementById("insights-tab-posts").className = `px-2.5 py-1.5 rounded-lg text-xs font-bold ${isPosts ? "bg-purple-600 text-white" : "bg-slate-800 text-slate-300"}`;
+      document.getElementById("insights-tab-analytics").className = `px-2.5 py-1.5 rounded-lg text-xs font-bold ${isAnalytics ? "bg-purple-600 text-white" : "bg-slate-800 text-slate-300"}`;
+      document.getElementById("insights-tab-followers").className = `px-2.5 py-1.5 rounded-lg text-xs font-bold ${isFollowers ? "bg-purple-600 text-white" : "bg-slate-800 text-slate-300"}`;
+      if (isAnalytics) loadAccountAnalytics(false);
+    }
+
+    async function loadAccountAnalytics(forceRefresh = false) {
+      if (!currentAccountId) return;
+      const box = document.getElementById("analytics-body");
+      box.innerHTML = `<div class="text-slate-400">Loading 30-day analytics...</div>`;
+      try {
+        const d = await apiFetch(`/api/analytics/${encodeURIComponent(currentAccountId)}?refresh=${forceRefresh ? "true" : "false"}`);
+        const f = d.funnel || {};
+        const l = d.ledger || {};
+        const alerts = (d.health_alerts || []).map(a => `<div class="p-2 rounded-lg bg-amber-950/40 border border-amber-500/30 text-amber-200 text-[11px]">${escapeHtml(a)}</div>`).join("");
+        box.innerHTML = `
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-950 border border-slate-800 rounded-lg p-2">
+              <div class="text-sm font-extrabold text-white">${Number(f.views || 0).toLocaleString()}</div>
+              <div class="text-[10px] text-slate-500">30d Views</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-lg p-2">
+              <div class="text-sm font-extrabold text-emerald-400">${Number(l.avg_er_pct || 0)}%</div>
+              <div class="text-[10px] text-slate-500">Avg ER%</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-lg p-2">
+              <div class="text-sm font-extrabold text-sky-400">${l.median_views != null ? Number(l.median_views).toLocaleString() : "—"}</div>
+              <div class="text-[10px] text-slate-500">Median Views</div>
+            </div>
+          </div>
+          <div class="text-[11px] text-slate-400 flex flex-wrap gap-3 pt-1">
+            <span>Reach: <b class="text-slate-200">${Number(f.reach || 0).toLocaleString()}</b></span>
+            <span>Saves: <b class="text-slate-200">${Number(l.total_saves || 0)}</b></span>
+            <span>Shares: <b class="text-slate-200">${Number(l.total_shares || 0)}</b></span>
+            <span>30d Posts: <b class="text-slate-200">${Number(l.posts_last_30d || 0)}</b></span>
+          </div>
+          ${alerts}
+        `;
+      } catch (e) {
+        box.innerHTML = `<div class="text-red-300">${escapeHtml(e.message)}</div>`;
+      }
     }
 
     async function refreshInsights() {
@@ -2020,6 +2186,275 @@
         closeSettingsModal();
         await loadHealth();
         showToast("Settings saved to .env!", true);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    // ==================== v2.0 Vision QC, Preview Editor, Carousel & Whop ====================
+    async function runVisionQC() {
+      if (!currentAccountId) return;
+      const box = document.getElementById("vision-qc-result");
+      box.classList.remove("hidden");
+      box.innerHTML = `<span class="text-slate-400">Auditing preview with Gemini Vision...</span>`;
+      try {
+        const res = await apiFetch("/api/ugc/qc-check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account_id: currentAccountId }),
+        });
+        const r = res.qc_report || {};
+        const color = r.status === "pass" ? "text-emerald-300" : r.status === "fail" ? "text-red-300" : "text-amber-300";
+        const issueHtml = (r.issues || []).map(i => `<div class="text-[11px] text-slate-300">• <b>${escapeHtml(i.category)}</b> (${escapeHtml(i.severity)}): ${escapeHtml(i.detail)}</div>`).join("");
+        box.innerHTML = `<div class="font-bold ${color}">Vision QC: ${escapeHtml(String(r.status || "unknown").toUpperCase())} ${r.score != null ? `(${r.score}/100)` : ""}</div><div class="text-slate-300">${escapeHtml(r.summary || "")}</div>${issueHtml}`;
+      } catch (e) {
+        box.innerHTML = `<span class="text-red-300">${escapeHtml(e.message)}</span>`;
+      }
+    }
+
+    async function modifyCurrentPreview() {
+      if (!currentAccountId) return;
+      const editPrompt = document.getElementById("modify-preview-input").value.trim();
+      if (!editPrompt) return showToast("Enter an edit instruction first.", false);
+      const btn = document.getElementById("btn-modify-preview");
+      btn.disabled = true;
+      btn.textContent = "Editing...";
+      try {
+        const res = await apiFetch("/api/ugc/modify-preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account_id: currentAccountId, edit_prompt: editPrompt }),
+        });
+        renderPreview(res.media_url, res.media_type);
+        document.getElementById("modify-preview-input").value = "";
+        showToast("Preview edited! Use the undo button anytime to revert.", true);
+      } catch (e) {
+        showToast(e.message, false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Apply AI Edit";
+      }
+    }
+
+    async function revertCurrentPreview() {
+      if (!currentAccountId) return;
+      try {
+        const res = await apiFetch("/api/ugc/revert-preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account_id: currentAccountId }),
+        });
+        renderPreview(res.media_url, res.media_type);
+        showToast("Reverted to previous preview.", true);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function loadCarouselTray() {
+      if (!currentAccountId) return;
+      try {
+        const res = await apiFetch(`/api/ugc/carousel?account_id=${encodeURIComponent(currentAccountId)}`);
+        renderCarouselTray(res.slides || []);
+      } catch (e) {}
+    }
+
+    function renderCarouselTray(slides) {
+      document.getElementById("carousel-count-badge").textContent = `${slides.length} / 10`;
+      const grid = document.getElementById("carousel-tray-grid");
+      if (!slides.length) {
+        grid.innerHTML = `<div class="col-span-5 text-xs text-slate-500 py-2">No slides yet. Click '+ Add Current Preview' to build a 2–10 slide Carousel.</div>`;
+        return;
+      }
+      grid.innerHTML = slides.map((s, idx) => `
+        <div class="relative aspect-[4/5] rounded-lg overflow-hidden bg-slate-950 border border-slate-800 group">
+          <img src="${escapeHtml(s.media_url)}" class="w-full h-full object-cover" alt="Slide ${idx + 1}" />
+          <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-bold text-white">#${idx + 1}</span>
+          <button onclick="removeCarouselSlide('${escapeHtml(s.filename)}')" class="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-red-600/80 hover:bg-red-500 text-[10px] text-white">&times;</button>
+        </div>
+      `).join("");
+    }
+
+    async function addCurrentToCarousel() {
+      if (!currentAccountId) return;
+      try {
+        const res = await apiFetch("/api/ugc/carousel/add", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account_id: currentAccountId }),
+        });
+        renderCarouselTray(res.slides || []);
+        showToast(`Added slide #${res.count} to Carousel tray.`, true);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function removeCarouselSlide(filename) {
+      if (!currentAccountId) return;
+      try {
+        const res = await apiFetch("/api/ugc/carousel/remove", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account_id: currentAccountId, filename }),
+        });
+        renderCarouselTray(res.slides || []);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function clearCarouselTray() {
+      if (!currentAccountId) return;
+      try {
+        await apiFetch("/api/ugc/carousel/clear", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account_id: currentAccountId }),
+        });
+        renderCarouselTray([]);
+      } catch (e) {}
+    }
+
+    async function generateCarouselIdeas() {
+      if (!currentAccountId) return;
+      const box = document.getElementById("carousel-ideas-box");
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="text-xs text-slate-400">Planning cohesive multi-slide storylines...</div>`;
+      try {
+        const topic = document.getElementById("topic-input").value.trim();
+        const res = await apiFetch("/api/ugc/carousel/propositions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account_id: currentAccountId, topic, slides_per_carousel: 4, num_propositions: 2 }),
+        });
+        box.innerHTML = (res.propositions || []).map(p => `
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+            <div class="text-xs font-bold text-sky-300">${escapeHtml(p.title)}</div>
+            <div class="flex flex-wrap gap-1.5">${(p.slides || []).map(sl =>
+              `<button type="button" onclick="document.getElementById('topic-input').value=${JSON.stringify(sl.prompt)}" class="text-[10px] px-2 py-1 rounded bg-slate-900 hover:bg-pink-950/50 border border-slate-700 text-slate-200">Slide ${sl.slide_num}: ${escapeHtml(sl.shot)}</button>`
+            ).join("")}</div>
+          </div>
+        `).join("");
+      } catch (e) {
+        box.innerHTML = `<div class="text-xs text-red-300">${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    async function publishCarouselNow() {
+      if (!currentAccountId) return;
+      const btn = document.getElementById("btn-publish-carousel");
+      btn.disabled = true;
+      try {
+        const res = await apiFetch("/api/pipeline/publish-carousel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            account_id: currentAccountId,
+            caption: document.getElementById("caption-input").value,
+          }),
+        });
+        renderCarouselTray([]);
+        showToast(`Published ${res.slide_count}-slide Carousel!`, true);
+      } catch (e) {
+        showToast(e.message, false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadWhopStatus() {
+      try {
+        const d = await apiFetch("/api/whop/status");
+        const s = d.session_status || {};
+        const badge = document.getElementById("whop-session-badge");
+        badge.textContent = s.connected ? `Connected (${s.username || "Creator"})` : "Disconnected";
+        badge.className = `px-2.5 py-1 rounded-full text-[11px] font-bold border ${s.connected ? "bg-emerald-950/60 text-emerald-300 border-emerald-500/40" : "bg-slate-800 text-slate-300 border-slate-700"}`;
+        document.getElementById("whop-stat-qualified").textContent = Number(d.campaigns_qualified || 0);
+        document.getElementById("whop-stat-used").textContent = Number(d.used_videos_count || 0);
+        document.getElementById("whop-stat-subs").textContent = (d.recent_submissions || []).length;
+
+        const list = document.getElementById("whop-campaigns-list");
+        const camps = (d.campaigns || []).filter(c => c.qualified).slice(0, 15);
+        if (!camps.length) {
+          list.innerHTML = `<div class="text-xs text-slate-500 py-3">Connect your Whop session and click 'Refresh &amp; Audit' to score live campaigns.</div>`;
+        } else {
+          list.innerHTML = camps.map(c => `
+            <div class="p-3 rounded-xl bg-slate-950 border ${c.id === d.active_campaign_id ? "border-amber-500/70" : "border-slate-800"} flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(c.title || c.id)}</div>
+                <div class="text-[11px] text-slate-400">$${Number(c.instagram_rate_usd || 0).toFixed(2)}/1k · Score ${Number(c.qualification_score || 0).toFixed(1)}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="activateWhopCampaign('${escapeHtml(c.id)}')" class="px-2.5 py-1 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-bold">Activate</button>
+                <button onclick="blacklistWhopCampaign('${escapeHtml(c.id)}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-red-900 text-slate-300 text-[11px]">Hide</button>
+              </div>
+            </div>
+          `).join("");
+        }
+      } catch (e) {}
+    }
+
+    async function importWhopCookies() {
+      const txt = document.getElementById("whop-cookies-input").value.trim();
+      if (!txt) return showToast("Paste cookies first.", false);
+      try {
+        await apiFetch("/api/whop/auth/import-cookies", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cookies_text: txt }),
+        });
+        document.getElementById("whop-cookies-input").value = "";
+        showToast("Whop session connected!", true);
+        await loadWhopStatus();
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function disconnectWhop() {
+      try {
+        await apiFetch("/api/whop/auth/disconnect", { method: "POST" });
+        showToast("Whop session disconnected.", true);
+        await loadWhopStatus();
+      } catch (e) {}
+    }
+
+    async function refreshWhopCampaigns() {
+      try {
+        await apiFetch("/api/whop/campaigns/refresh?background=true", { method: "POST" });
+        showToast("Campaign discovery & audit started in background.", true);
+        setTimeout(loadWhopStatus, 2500);
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function activateWhopCampaign(cid) {
+      try {
+        await apiFetch(`/api/whop/campaigns/${encodeURIComponent(cid)}/activate`, { method: "POST" });
+        showToast("Active Whop campaign updated!", true);
+        await loadWhopStatus();
+      } catch (e) {
+        showToast(e.message, false);
+      }
+    }
+
+    async function blacklistWhopCampaign(cid) {
+      try {
+        await apiFetch(`/api/whop/campaigns/${encodeURIComponent(cid)}/blacklist`, { method: "POST" });
+        await loadWhopStatus();
+      } catch (e) {}
+    }
+
+    async function triggerWhopClipNow() {
+      try {
+        await apiFetch("/api/whop/campaigns/clip-now", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        showToast("Whop autopilot clipping cycle started!", true);
       } catch (e) {
         showToast(e.message, false);
       }

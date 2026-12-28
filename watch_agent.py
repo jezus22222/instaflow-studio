@@ -1638,6 +1638,11 @@ def enqueue_or_publish_clip(
     trig: Optional[Dict] = None,
     c_path: Optional[str] = None,
     enqueue_only: bool = False,
+    whop_campaign_id: Optional[str] = None,
+    whop_campaign_title: str = "",
+    whop_payout_rate: float = 0.0,
+    whop_source_url: str = "",
+    whop_submission_window_min: int = 30,
 ) -> Dict:
     """
     Publishes immediately only if >= interval_sec has elapsed since the last Instagram publish
@@ -1694,6 +1699,11 @@ def enqueue_or_publish_clip(
         "attempts": 0,
         "last_attempt_at": 0,
         "publish_error": None,
+        "whop_campaign_id": whop_campaign_id or "",
+        "whop_campaign_title": whop_campaign_title or "",
+        "whop_payout_rate": float(whop_payout_rate or 0.0),
+        "whop_source_url": whop_source_url or "",
+        "whop_submission_window_min": int(whop_submission_window_min or 30),
     }
 
     sync_state_from_live_instagram(st, force_refresh=False, target_account_id=(target_acc_id or None))
@@ -1737,10 +1747,26 @@ def enqueue_or_publish_clip(
             if target_acc_id:
                 st.setdefault("last_ig_published_at_by_account", {})[target_acc_id] = pub_ts
             st["last_ig_published_at"] = pub_ts
+            permalink_now = (pub_res or {}).get("permalink")
+            if whop_campaign_id and permalink_now:
+                try:
+                    import whop_campaign_agent
+                    whop_campaign_agent.handle_post_publish_whop_submission(
+                        campaign_id=whop_campaign_id,
+                        permalink=permalink_now,
+                        campaign_title=whop_campaign_title,
+                        payout_rate=whop_payout_rate,
+                        clip_id=queue_item.get("clip_id") or "",
+                        filename=fname,
+                        source_url=whop_source_url or queue_item.get("source_url") or "",
+                        submission_window_min=whop_submission_window_min,
+                    )
+                except Exception:
+                    pass
             return {
                 "published": True,
                 "queued": False,
-                "permalink": (pub_res or {}).get("permalink"),
+                "permalink": permalink_now,
                 "published_id": (pub_res or {}).get("published_id"),
             }
 
@@ -1945,11 +1971,30 @@ def process_publish_queue(force_queue_id: Optional[str] = None) -> Dict:
         st_fresh["recent_events"] = [ev] + (st_fresh.get("recent_events") or [])
         _recompute_queue_schedule(st_fresh)
         save_watchlist_state(st_fresh)
+
+        w_cid = str(target.get("whop_campaign_id") or "").strip()
+        pub_permalink = (pub_res or {}).get("permalink")
+        if w_cid and pub_permalink:
+            try:
+                import whop_campaign_agent
+                whop_campaign_agent.handle_post_publish_whop_submission(
+                    campaign_id=w_cid,
+                    permalink=pub_permalink,
+                    campaign_title=str(target.get("whop_campaign_title") or ""),
+                    payout_rate=float(target.get("whop_payout_rate") or 0.0),
+                    clip_id=str(target.get("clip_id") or ""),
+                    filename=str(target.get("filename") or ""),
+                    source_url=str(target.get("whop_source_url") or target.get("source_url") or ""),
+                    submission_window_min=int(target.get("whop_submission_window_min") or 30),
+                )
+            except Exception:
+                pass
+
         return {
             "published": True,
             "queue_id": target.get("queue_id"),
             "clip_id": target.get("clip_id"),
-            "permalink": (pub_res or {}).get("permalink"),
+            "permalink": pub_permalink,
             "queue_len": len(st_fresh.get("publish_queue") or []),
         }
     finally:

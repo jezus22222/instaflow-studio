@@ -94,11 +94,7 @@ def _get_whisper_model():
 
 
 def _atomic_write_json(path: str, data) -> None:
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    tmp = f"{path}.tmp_{int(time.time() * 1000)}"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-    os.replace(tmp, path)
+    config.atomic_save_json(path, data)
 
 
 def _load_history() -> List[Dict]:
@@ -112,22 +108,93 @@ def _load_history() -> List[Dict]:
         return []
 
 
+def _parse_url_start_offset(url: str) -> float:
+    """Parses ?t= or &start= offset (e.g. '00h45m50s', '1m30s', '2750') from a VOD/video URL."""
+    if not url:
+        return 0.0
+    try:
+        from urllib.parse import parse_qs
+
+        qs = parse_qs(urlparse(str(url).strip()).query or "")
+        raw = (qs.get("t") or qs.get("start") or [""])[0].strip().lower()
+        if not raw:
+            return 0.0
+        if raw.isdigit():
+            return float(int(raw))
+        m = re.match(r"^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$", raw)
+        if m and any(m.groups()):
+            return float(int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0))
+    except Exception:
+        pass
+    return 0.0
+
+
+def _is_safe_public_media_url(url: str) -> bool:
+    """SSRF guard blocking loopback, link-local, private, and non-HTTP(S) direct media URLs."""
+    import ipaddress
+    import socket
+
+    try:
+        parsed = urlparse(str(url or "").strip())
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+        host = parsed.hostname.lower().strip(".")
+        if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local") or host.endswith(".internal"):
+            return False
+        try:
+            ip_obj = ipaddress.ip_address(host)
+            return bool(ip_obj.is_global)
+        except ValueError:
+            pass
+        for res in socket.getaddrinfo(host, None):
+            ip_s = res[4][0]
+            ip_obj = ipaddress.ip_address(ip_s)
+            if not ip_obj.is_global:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def _download_direct_mp4(url: str, out_path: str, max_bytes: int = 250 * 1024 * 1024) -> str:
+    """Downloads a direct public MP4/MOV/WEBM asset safely with SSRF check and 250 MB cap."""
+    import requests as _req
+
+    if not _is_safe_public_media_url(url):
+        raise ValueError("Blocked unsafe or private direct media URL.")
+    with _req.get(url, stream=True, timeout=45, headers={"User-Agent": "Mozilla/5.0 Chrome/131.0"}) as r:
+        r.raise_for_status()
+        total = 0
+        with open(out_path, "wb") as f:
+            for chunk in r.iter_content(chunk_size=1024 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    raise RuntimeError("Direct MP4 asset exceeds 250 MB safety cap.")
+                f.write(chunk)
+    return out_path
+
+
 def detect_source_platform(url: str) -> str:
-    """Validates and classifies pasted YouTube, Twitch, or Kick URL."""
+    """Validates and classifies pasted YouTube, Twitch, Kick, or direct MP4/video URL."""
     raw = (url or "").strip()
     if not raw:
-        raise ValueError("Please paste a valid YouTube or Twitch URL.")
+        raise ValueError("Please paste a valid YouTube, Twitch, Kick, or direct MP4 URL.")
     parsed = urlparse(raw)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise ValueError("URL must start with https:// or http://")
     host = parsed.netloc.lower()
+    path_low = (parsed.path or "").lower()
     if any(h in host for h in ("youtube.com", "youtu.be")):
         return "youtube"
     if "twitch.tv" in host:
         return "twitch"
     if "kick.com" in host:
         return "kick"
-    raise ValueError("Unsupported platform URL. Paste a YouTube video/livestream or Twitch stream/VOD link.")
+    if path_low.endswith((".mp4", ".mov", ".mkv", ".webm")) or "cdn.contentrewards.com" in host:
+        return "direct"
+    raise ValueError("Unsupported platform URL. Paste a YouTube video/livestream, Twitch stream/VOD, Kick, or direct MP4 link.")
 
 
 def _parse_description_chapters(description: str, duration: float) -> List[Dict]:
@@ -310,8 +377,9 @@ def _pick_direct_stream_urls(info: Dict, max_height: int = 720) -> Dict:
             or ("twitch.tv" in str(info.get("webpage_url") or "").lower())
         )
     ]
+    is_twitch_src = "twitch.tv" in str(info.get("webpage_url") or "").lower()
     muxed = _select_candidates(muxed_pool)
-    if is_live and muxed:
+    if (is_live or is_twitch_src) and muxed:
         pick = muxed[-1]
         return {
             "video_url": pick["url"],
@@ -2376,6 +2444,10 @@ def generate_clips_from_url(
     source_title_override: str = "",
     target_account_id: str = "",
     target_username: str = "",
+    start_offset_sec: Optional[float] = None,
+    min_clip_duration: Optional[int] = None,
+    max_clip_duration: Optional[int] = None,
+    campaign_context: Optional[Dict] = None,
 ) -> Dict:
     """
     Zero-download-first SupoClip pipeline:
@@ -2383,8 +2455,12 @@ def generate_clips_from_url(
         analyzes second-by-second with a multi-modal viral detector, and renders verified viral vertical 9:16 Reels.
       - VODs (YouTube / Twitch): resolves seekable HLS streams + chapters/heatmap/subs/remote audio probes,
         slices ONLY each chosen clip window (~1.5-3s each), and falls back to bounded download only if needed.
+      - Direct MP4 assets: downloads safely (SSRF-checked, 250 MB cap) and renders campaign-compliant 9:16 Reels.
     """
     target_count = max(1, min(10, int(count)))
+    if min_clip_duration and max_clip_duration:
+        clip_duration = max(int(min_clip_duration), min(int(max_clip_duration), int(clip_duration)))
+    eff_start_offset = float(start_offset_sec) if start_offset_sec is not None else _parse_url_start_offset(url)
     batch_ts = int(time.time())
     safe_stem = f"supo_stream_{batch_ts}"
     rendered_clips: List[Dict] = []
@@ -2398,11 +2474,36 @@ def generate_clips_from_url(
             except Exception:
                 pass
 
-    raw_info = _extract_ytdlp_info(url)
-    meta = _parse_meta_from_info(url, raw_info)
-    if (source_title_override or "").strip():
-        meta["title"] = source_title_override.strip()
-    stream_info = _pick_direct_stream_urls(raw_info, max_height=720)
+    platform_hint = detect_source_platform(url)
+    if platform_hint == "direct":
+        direct_local = os.path.join(SUPOCLIP_WORKSPACE_DIR, f"{safe_stem}_direct.mp4")
+        _download_direct_mp4(url, direct_local)
+        d_probe = probe_video_info(direct_local)
+        raw_info = {}
+        meta = {
+            "platform": "direct",
+            "id": safe_stem,
+            "title": (source_title_override or "").strip() or os.path.basename(urlparse(url).path) or "Direct Clip Asset",
+            "uploader": (campaign_context or {}).get("campaign_title") or "Campaign Asset",
+            "duration": float(d_probe.get("duration") or 0.0),
+            "is_live": False,
+            "webpage_url": url,
+            "thumbnail": "",
+            "tags": [],
+            "chapters": [],
+            "heatmap": [],
+            "language": "en",
+        }
+        stream_info = {}
+        local_source_path: Optional[str] = direct_local
+    else:
+        raw_info = _extract_ytdlp_info(url)
+        meta = _parse_meta_from_info(url, raw_info)
+        if (source_title_override or "").strip():
+            meta["title"] = source_title_override.strip()
+        stream_info = _pick_direct_stream_urls(raw_info, max_height=720)
+        local_source_path = None
+
     subject, _ = _infer_subject_and_keywords(
         meta["title"],
         topic_focus,
@@ -2411,8 +2512,8 @@ def generate_clips_from_url(
     )
 
     used_direct_vod = False
-    local_source_path: Optional[str] = None
     transcript_segs: List[Dict] = []
+    _ = eff_start_offset
     probe: Dict = {"duration": float(meta.get("duration") or 0.0), "has_audio": True}
 
     try:

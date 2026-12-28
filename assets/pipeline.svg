@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300">
+  <defs>
+    <linearGradient id="pbg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B14" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B" />
+    </marker>
+  </defs>
+  <rect width="1200" height="300" rx="20" fill="url(#pbg)" stroke="#1E293B" stroke-width="2" />
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="800" fill="#E2E8F0" letter-spacing="0.5">END-TO-END AUTOMATION PIPELINE</text>
+
+  <!-- Column 1: Sources -->
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="70" width="230" height="58" rx="12" fill="#1E1B4B" stroke="#7C3AED" stroke-opacity="0.6" />
+    <text x="58" y="96" font-size="13" font-weight="800" fill="#E9D5FF">AI UGC &amp; Local Uploads</text>
+    <text x="58" y="115" font-size="11" fill="#A5B4FC">Gemini Image · Face Ref · Edit</text>
+
+    <rect x="40" y="144" width="230" height="58" rx="12" fill="#06281E" stroke="#10B981" stroke-opacity="0.6" />
+    <text x="58" y="170" font-size="13" font-weight="800" fill="#A7F3D0">Live Streams &amp; VODs</text>
+    <text x="58" y="189" font-size="11" fill="#6EE7B7">Twitch · YouTube · Kick · MP4</text>
+
+    <rect x="40" y="218" width="230" height="58" rx="12" fill="#2B1A06" stroke="#F59E0B" stroke-opacity="0.6" />
+    <text x="58" y="244" font-size="13" font-weight="800" fill="#FDE68A">Whop Campaigns</text>
+    <text x="58" y="263" font-size="11" fill="#FCD34D">Rule Auditor · VOD Dedup</text>
+  </g>
+
+  <!-- Column 2: Intelligence & Render -->
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="340" y="84" width="250" height="84" rx="14" fill="#1E293B" stroke="#EC4899" stroke-opacity="0.6" />
+    <text x="360" y="112" font-size="14" font-weight="800" fill="#FBCFE8">Vision QC + Caption AI</text>
+    <text x="360" y="133" font-size="11" fill="#CBD5E1">5-point forensic artifact gate</text>
+    <text x="360" y="151" font-size="11" fill="#94A3B8">Vision-grounded anti-slop tags</text>
+
+    <rect x="340" y="188" width="250" height="84" rx="14" fill="#1E293B" stroke="#38BDF8" stroke-opacity="0.6" />
+    <text x="360" y="216" font-size="14" font-weight="800" fill="#BAE6FD">SupoClip 9:16 Renderer</text>
+    <text x="360" y="237" font-size="11" fill="#CBD5E1">Viral Z-score + Whisper ASS</text>
+    <text x="360" y="255" font-size="11" fill="#94A3B8">Non-repeating Mixkit audio</text>
+  </g>
+
+  <!-- Column 3: Queue & Distribution -->
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="660" y="118" width="215" height="108" rx="14" fill="#0F172A" stroke="#A855F7" stroke-opacity="0.7" />
+    <text x="680" y="148" font-size="14" font-weight="800" fill="#E9D5FF">Anti-Spam Scheduler</text>
+    <text x="680" y="170" font-size="11" fill="#CBD5E1">Per-account 1h / 2h / 4h</text>
+    <text x="680" y="188" font-size="11" fill="#CBD5E1">Live IG feed dedup</text>
+    <text x="680" y="206" font-size="11" fill="#94A3B8">Self-hosted /public-media</text>
+  </g>
+
+  <!-- Column 4: Publishing & Analytics -->
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="945" y="76" width="215" height="72" rx="14" fill="#2A0F2E" stroke="#EC4899" stroke-opacity="0.7" />
+    <text x="965" y="106" font-size="14" font-weight="800" fill="#FBCFE8">Instagram Graph API</text>
+    <text x="965" y="128" font-size="11" fill="#F9A8D4">Reels · Photos · Carousels</text>
+
+    <rect x="945" y="172" width="215" height="86" rx="14" fill="#0B221D" stroke="#10B981" stroke-opacity="0.7" />
+    <text x="965" y="200" font-size="14" font-weight="800" fill="#6EE7B7">Analytics + Auto-Submit</text>
+    <text x="965" y="221" font-size="11" fill="#A7F3D0">30d funnel · ER% · alerts</text>
+    <text x="965" y="240" font-size="11" fill="#A7F3D0">Whop permalink auto-submit</text>
+  </g>
+
+  <!-- Arrows -->
+  <g stroke="#64748B" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <line x1="270" y1="99" x2="336" y2="118" />
+    <line x1="270" y1="173" x2="336" y2="215" />
+    <line x1="270" y1="247" x2="336" y2="240" />
+    <line x1="590" y1="126" x2="656" y2="156" />
+    <line x1="590" y1="230" x2="656" y2="188" />
+    <line x1="875" y1="156" x2="941" y2="114" />
+    <line x1="875" y1="188" x2="941" y2="212" />
+  </g>
+</svg>

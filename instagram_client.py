@@ -1,6 +1,10 @@
 """
 Unified Instagram Graph API & Composio client + ephemeral public media stager.
-Supports direct Meta Graph API (Instagram Login or Facebook Login) as well as Composio REST v3.1.
+Supports:
+  - Direct Meta Graph API v21.0 (Instagram Login or Facebook Page-linked tokens)
+  - Composio REST v3.1 OAuth connections
+  - Single Image, 9:16 Reels (VIDEO), and Multi-Slide CAROUSEL publishing
+  - Media & Account-Level Insights (30-day funnel, reach, demographics, saves, watch time)
 """
 
 from __future__ import annotations
@@ -221,11 +225,73 @@ def get_user_media(account: Dict[str, Any], limit: int = 15, timeout: int = 15) 
     return list(body.get("data") or [])
 
 
-def get_media_insights(account: Dict[str, Any], media_id: str, timeout: int = 6) -> Dict[str, int]:
-    metrics = {"views": 0, "reach": 0, "likes": 0, "comments": 0, "shares": 0}
+def get_user_insights(
+    account: Dict[str, Any],
+    metric: str,
+    period: str = "day",
+    metric_type: str = "total_value",
+    since: Optional[int] = None,
+    until: Optional[int] = None,
+    breakdown: Optional[str] = None,
+    timeframe: Optional[str] = None,
+    timeout: int = 10,
+) -> Dict[str, Any]:
+    """Fetches account-level Instagram Insights (funnel, reach breakdown, demographics)."""
+    provider = account.get("provider", "graph_api")
+    ig_user_id = str(account.get("ig_user_id") or "").strip()
+
+    params: Dict[str, Any] = {
+        "metric": metric,
+        "period": period,
+        "metric_type": metric_type,
+    }
+    if since is not None:
+        params["since"] = int(since)
+    if until is not None:
+        params["until"] = int(until)
+    if breakdown:
+        params["breakdown"] = breakdown
+    if timeframe:
+        params["timeframe"] = timeframe
+
+    try:
+        if provider == "composio":
+            api_key, user_id = _composio_credentials(account)
+            cid = str(account.get("connected_account_id") or "").strip()
+            if not api_key or not user_id or not cid or not ig_user_id:
+                return {}
+            args = dict(params)
+            args["ig_user_id"] = ig_user_id
+            r = requests.post(
+                f"{COMPOSIO_V31_TOOLS}/INSTAGRAM_GET_USER_INSIGHTS",
+                headers={"x-api-key": api_key, "Content-Type": "application/json"},
+                json={"connected_account_id": cid, "user_id": user_id, "arguments": args},
+                timeout=timeout,
+            )
+            if r.status_code == 200:
+                return r.json()
+            return {}
+
+        base = _graph_base(account)
+        node = ig_user_id or "me"
+        return _graph_request("GET", f"{base}/{node}/insights", account, params=params, timeout=timeout)
+    except Exception:
+        return {}
+
+
+def get_media_insights(account: Dict[str, Any], media_id: str, timeout: int = 6) -> Dict[str, Any]:
+    metrics: Dict[str, Any] = {
+        "views": 0,
+        "reach": 0,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saved": 0,
+    }
     if not media_id:
         return metrics
     provider = account.get("provider", "graph_api")
+    metric_query = "views,reach,likes,comments,shares,saved"
     try:
         if provider == "composio":
             api_key, user_id = _composio_credentials(account)
@@ -238,20 +304,29 @@ def get_media_insights(account: Dict[str, Any], media_id: str, timeout: int = 6)
                 json={
                     "connected_account_id": cid,
                     "user_id": user_id,
-                    "arguments": {"ig_media_id": str(media_id), "metric": "views,reach,likes,comments,shares"},
+                    "arguments": {"ig_media_id": str(media_id), "metric": metric_query},
                 },
                 timeout=timeout,
             ).json()
             idata = (r.get("data") or {}).get("data") or []
         else:
             base = _graph_base(account)
-            body = _graph_request(
-                "GET",
-                f"{base}/{media_id}/insights",
-                account,
-                params={"metric": "views,reach,likes,comments,shares"},
-                timeout=timeout,
-            )
+            try:
+                body = _graph_request(
+                    "GET",
+                    f"{base}/{media_id}/insights",
+                    account,
+                    params={"metric": metric_query},
+                    timeout=timeout,
+                )
+            except RuntimeError:
+                body = _graph_request(
+                    "GET",
+                    f"{base}/{media_id}/insights",
+                    account,
+                    params={"metric": "views,reach,likes,comments,shares"},
+                    timeout=timeout,
+                )
             idata = body.get("data") or []
 
         for item in idata:
@@ -320,6 +395,25 @@ def get_post_permalink(account: Dict[str, Any], media_id: str) -> Optional[str]:
     return None
 
 
+def _poll_graph_container(account: Dict[str, Any], creation_id: str, is_video: bool = False) -> None:
+    base = _graph_base(account)
+    max_polls = 24 if is_video else 8
+    for _ in range(max_polls):
+        time.sleep(5 if is_video else 2)
+        st = _graph_request(
+            "GET",
+            f"{base}/{creation_id}",
+            account,
+            params={"fields": "status_code,status"},
+            timeout=15,
+        )
+        code = str(st.get("status_code") or "").upper()
+        if code == "FINISHED":
+            return
+        if code in ("ERROR", "EXPIRED"):
+            raise RuntimeError(f"Instagram container processing failed: {st}")
+
+
 def publish_media(
     account: Dict[str, Any],
     media_url: str,
@@ -359,21 +453,7 @@ def publish_media(
         if not creation_id:
             raise RuntimeError(f"Graph API did not return container ID: {container}")
 
-        max_polls = 24 if m_type == "VIDEO" else 8
-        for _ in range(max_polls):
-            time.sleep(5 if m_type == "VIDEO" else 2)
-            st = _graph_request(
-                "GET",
-                f"{base}/{creation_id}",
-                account,
-                params={"fields": "status_code,status"},
-                timeout=15,
-            )
-            code = str(st.get("status_code") or "").upper()
-            if code == "FINISHED":
-                break
-            if code in ("ERROR", "EXPIRED"):
-                raise RuntimeError(f"Instagram container processing failed: {st}")
+        _poll_graph_container(account, creation_id, is_video=(m_type == "VIDEO"))
 
         pub = _graph_request(
             "POST",
@@ -448,6 +528,155 @@ def publish_media(
     if not permalink:
         permalink = f"https://www.instagram.com/{username}/" if username else "https://www.instagram.com/"
     return {"published_id": published_id, "permalink": permalink}
+
+
+def publish_carousel(
+    account: Dict[str, Any],
+    media_items: List[Dict[str, str]],
+    caption: str = "",
+) -> Dict[str, Any]:
+    """
+    Publishes a multi-slide Instagram Carousel (2..10 items) via Direct Meta Graph API v21.0
+    or Composio REST API.
+    Each entry in media_items should contain {"url": "https://...", "media_type": "IMAGE"|"VIDEO"}.
+    """
+    if not media_items or len(media_items) < 2:
+        raise ValueError("Instagram Carousels require at least 2 slides.")
+    if len(media_items) > 10:
+        raise ValueError("Instagram Carousels support at most 10 slides.")
+
+    ig_user_id = str(account.get("ig_user_id") or "").strip()
+    username = str(account.get("username") or "").strip().lstrip("@")
+    provider = account.get("provider", "graph_api")
+    child_ids: List[str] = []
+
+    if provider == "graph_api":
+        base = _graph_base(account)
+        if not ig_user_id:
+            info = get_user_info(account)
+            ig_user_id = str(info.get("user_id") or info.get("id") or "").strip()
+            if not ig_user_id:
+                raise RuntimeError("Could not determine ig_user_id from Graph API.")
+
+        for item in media_items:
+            m_type = "VIDEO" if str(item.get("media_type") or "IMAGE").upper() == "VIDEO" else "IMAGE"
+            form: Dict[str, Any] = {"is_carousel_item": "true"}
+            if m_type == "VIDEO":
+                form["media_type"] = "VIDEO"
+                form["video_url"] = item["url"]
+            else:
+                form["image_url"] = item["url"]
+            child = _graph_request("POST", f"{base}/{ig_user_id}/media", account, data=form, timeout=60)
+            cid = str(child.get("id") or "").strip()
+            if not cid:
+                raise RuntimeError(f"Failed to create carousel child container: {child}")
+            _poll_graph_container(account, cid, is_video=(m_type == "VIDEO"))
+            child_ids.append(cid)
+
+        parent_form: Dict[str, Any] = {
+            "media_type": "CAROUSEL",
+            "children": ",".join(child_ids),
+        }
+        if caption and caption.strip():
+            parent_form["caption"] = caption.strip()
+
+        parent = _graph_request("POST", f"{base}/{ig_user_id}/media", account, data=parent_form, timeout=60)
+        parent_id = str(parent.get("id") or "").strip()
+        if not parent_id:
+            raise RuntimeError(f"Failed to create carousel parent container: {parent}")
+
+        _poll_graph_container(account, parent_id, is_video=False)
+        pub = _graph_request(
+            "POST",
+            f"{base}/{ig_user_id}/media_publish",
+            account,
+            data={"creation_id": parent_id},
+            timeout=45,
+        )
+        published_id = str(pub.get("id") or "").strip()
+        if not published_id:
+            raise RuntimeError(f"Graph API carousel publish failed: {pub}")
+    else:
+        api_key, user_id = _composio_credentials(account)
+        cid = str(account.get("connected_account_id") or "").strip()
+        if not api_key or not user_id or not cid:
+            raise RuntimeError("Missing COMPOSIO_API_KEY, COMPOSIO_USER_ID, or connected_account_id.")
+        if not ig_user_id:
+            info = get_user_info(account)
+            ig_user_id = str(info.get("id") or "").strip()
+        if not ig_user_id:
+            raise RuntimeError("Missing ig_user_id for Composio Instagram account.")
+
+        for item in media_items:
+            m_type = "VIDEO" if str(item.get("media_type") or "IMAGE").upper() == "VIDEO" else "IMAGE"
+            c_args: Dict[str, Any] = {"ig_user_id": ig_user_id, "is_carousel_item": True}
+            if m_type == "VIDEO":
+                c_args["media_type"] = "VIDEO"
+                c_args["video_url"] = item["url"]
+            else:
+                c_args["image_url"] = item["url"]
+            cdata = composio_execute_tool(
+                "INSTAGRAM_POST_IG_USER_MEDIA",
+                {"connected_account_id": cid, "user_id": user_id, "arguments": c_args},
+                api_key=api_key,
+                timeout=90,
+                retries=3,
+            )
+            if not cdata.get("successful") or not (cdata.get("data") or {}).get("id"):
+                raise RuntimeError(f"Carousel child creation failed: {cdata.get('error') or cdata}")
+            child_ids.append(str(cdata["data"]["id"]))
+            time.sleep(2)
+
+        p_args: Dict[str, Any] = {
+            "ig_user_id": ig_user_id,
+            "media_type": "CAROUSEL",
+            "children": child_ids,
+        }
+        if caption and caption.strip():
+            p_args["caption"] = caption.strip()
+
+        parent_res = composio_execute_tool(
+            "INSTAGRAM_POST_IG_USER_MEDIA",
+            {"connected_account_id": cid, "user_id": user_id, "arguments": p_args},
+            api_key=api_key,
+            timeout=90,
+            retries=3,
+        )
+        if not parent_res.get("successful") or not (parent_res.get("data") or {}).get("id"):
+            raise RuntimeError(f"Carousel container creation failed: {parent_res.get('error') or parent_res}")
+        parent_id = str(parent_res["data"]["id"])
+        time.sleep(4)
+
+        published_id = ""
+        last_err: Optional[str] = None
+        for _ in range(6):
+            try:
+                pdata = composio_execute_tool(
+                    "INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH",
+                    {
+                        "connected_account_id": cid,
+                        "user_id": user_id,
+                        "arguments": {"ig_user_id": ig_user_id, "creation_id": parent_id},
+                    },
+                    api_key=api_key,
+                    timeout=45,
+                    retries=2,
+                )
+                if pdata.get("successful") and (pdata.get("data") or {}).get("id"):
+                    published_id = str(pdata["data"]["id"])
+                    break
+                last_err = str(pdata.get("error") or pdata)
+            except Exception as pe:
+                last_err = str(pe)
+            time.sleep(5)
+        if not published_id:
+            raise RuntimeError(f"Carousel publishing failed: {last_err}")
+
+    time.sleep(2)
+    permalink = get_post_permalink(account, published_id)
+    if not permalink:
+        permalink = f"https://www.instagram.com/{username}/" if username else "https://www.instagram.com/"
+    return {"published_id": published_id, "permalink": permalink, "slide_count": len(child_ids)}
 
 
 def stage_media_public_url(file_path: str, is_video: bool = True) -> str:
